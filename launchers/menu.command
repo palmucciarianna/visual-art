@@ -38,11 +38,11 @@ status_badge() {
 }
 
 ITEMS=(
-  "🌸  Digital Bouquet   │ Python (Procedural Voxel)   "
-  "🌸  Digital Bouquet   │ C++17 / OpenGL 4.1          "
-  "🎄  Christmas Tree    │ Python (ModernGL + GLSL)    "
-  "🎄  Christmas Tree    │ C++17 / OpenGL 4.1          "
-  "📂  Return to Parent  │ visual-art/ & Exit          "
+  "🌸🐍  Digital Bouquet   │ Python (Procedural Voxel)   "
+  "🌸⚡  Digital Bouquet   │ C++17 / OpenGL 4.1          "
+  "🎄🐍  Christmas Tree    │ Python (ModernGL + GLSL)    "
+  "🎄⚡  Christmas Tree    │ C++17 / OpenGL 4.1          "
+  "📂    Return to Parent  │ visual-art/ & Exit          "
 )
 KINDS=("bouquet_py" "bouquet_cpp" "tree_py" "tree_cpp" "exit")
 
