@@ -27,6 +27,16 @@ visual-art/
 
 ## Quick Start — How to Launch Each Project (macOS / Linux / Windows)
 
+### Double-Click Launchers (`launchers/`)
+On **macOS** (Finder double-click) or **Linux/Windows**, you can use the scripts in [`launchers/`](launchers/):
+- [`launchers/menu.command`](launchers/menu.command) — Interactive menu to launch any of the 4 projects and return to `visual-art/`
+- [`launchers/digital_bouquet_python.command`](launchers/digital_bouquet_python.command)
+- [`launchers/digital_bouquet_cpp.command`](launchers/digital_bouquet_cpp.command)
+- [`launchers/christmas_tree_python.command`](launchers/christmas_tree_python.command)
+- [`launchers/christmas_tree_cpp.command`](launchers/christmas_tree_cpp.command)
+- [`launchers/back_to_parent.command`](launchers/back_to_parent.command) — Opens/returns to the parent `visual-art/` folder
+- [`launchers/menu.ps1`](launchers/menu.ps1) — Windows PowerShell interactive launcher for all 4 projects
+
 All environments and build artifacts are stored **outside this repository** (`~/.cache/uv-envs/...`, `~/.cache/cpp-deps`, `~/.cache/cpp-builds/...` on macOS/Linux; `%LOCALAPPDATA%` on Windows).
 
 ### 1. Digital Bouquet — Python
