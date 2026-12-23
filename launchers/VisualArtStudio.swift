@@ -100,7 +100,7 @@ final class StudioViewModel: ObservableObject {
                 if [ -f "\(pdir)/output/digital_bouquet_preview.mp4" ]; then
                   open "\(pdir)/output/digital_bouquet_preview.mp4"
                 elif [ -f "\(pdir)/output/digital_bouquet_preview.gif" ]; then
-                  open "\(pdir)/output/digital_bouquet_preview.gif"
+                  qlmanage -p "\(pdir)/output/digital_bouquet_preview.gif" >/dev/null 2>&1
                 else
                   open "\(pdir)/output"
                 fi
