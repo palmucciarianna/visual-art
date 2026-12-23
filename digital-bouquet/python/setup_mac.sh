@@ -4,10 +4,12 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export UV_PROJECT_ENVIRONMENT="${HOME}/.cache/uv-envs/digital-bouquet"
 
+export PATH="${HOME}/.local/bin:/opt/homebrew/bin:${PATH}"
+
 if ! command -v uv >/dev/null 2>&1; then
-  echo "uv not found. Installing via Homebrew or official installer..."
-  if command -v brew >/dev/null 2>&1; then
-    brew install uv
+  echo "uv not found. Installing..."
+  if command -v brew >/dev/null 2>&1 && brew install uv; then
+    true
   else
     curl -LsSf https://astral.sh/uv/install.sh | sh
     export PATH="${HOME}/.local/bin:${PATH}"
