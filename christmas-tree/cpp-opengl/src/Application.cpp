@@ -169,6 +169,10 @@ void Application::keyCallback(GLFWwindow* window, int key, int /*scancode*/, int
         app->m_animation.adjustSpeed(0.2f);
     } else if (key == GLFW_KEY_DOWN || key == GLFW_KEY_LEFT) {
         app->m_animation.adjustSpeed(-0.2f);
+    } else if (key == GLFW_KEY_EQUAL || key == GLFW_KEY_KP_ADD || key == GLFW_KEY_W) {
+        app->m_camera.zoom(1.5f);
+    } else if (key == GLFW_KEY_MINUS || key == GLFW_KEY_KP_SUBTRACT || key == GLFW_KEY_S) {
+        app->m_camera.zoom(-1.5f);
     } else if (key == GLFW_KEY_P && action == GLFW_PRESS) {
         app->m_options.highQuality = !app->m_options.highQuality;
         app->rebuildScene();
@@ -199,7 +203,7 @@ void Application::cursorPosCallback(GLFWwindow* window, double xpos, double ypos
 void Application::scrollCallback(GLFWwindow* window, double /*xoffset*/, double yoffset) {
     auto* app = static_cast<Application*>(glfwGetWindowUserPointer(window));
     if (!app) return;
-    app->m_camera.zoom(static_cast<float>(yoffset));
+    app->m_camera.zoom(static_cast<float>(yoffset * 2.0));
 }
 
 void Application::framebufferSizeCallback(GLFWwindow* /*window*/, int width, int height) {

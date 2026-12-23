@@ -235,6 +235,10 @@ class ChristmasTreeRenderer:
                 self.speed = min(4.0, self.speed + 0.2)
             elif key in (glfw.KEY_DOWN, glfw.KEY_LEFT):
                 self.speed = max(0.1, self.speed - 0.2)
+            elif key in (glfw.KEY_EQUAL, glfw.KEY_KP_ADD, glfw.KEY_W):
+                self.distance = float(np.clip(self.distance - 0.6, 2.5, 18.0))
+            elif key in (glfw.KEY_MINUS, glfw.KEY_KP_SUBTRACT, glfw.KEY_S):
+                self.distance = float(np.clip(self.distance + 0.6, 2.5, 18.0))
 
         def on_mouse_btn(_w, button, action, _mods):
             if button == glfw.MOUSE_BUTTON_LEFT:
@@ -251,7 +255,7 @@ class ChristmasTreeRenderer:
             self.elevation_offset += dy * 0.35
 
         def on_scroll(_w, _xo, yo):
-            self.distance = float(np.clip(self.distance - yo * 0.4, 3.0, 18.0))
+            self.distance = float(np.clip(self.distance - yo * 0.85, 2.5, 18.0))
 
         glfw.set_key_callback(window, on_key)
         glfw.set_mouse_button_callback(window, on_mouse_btn)
