@@ -1,0 +1,18 @@
+[project]
+name = "ring-butterfly"
+version = "0.1.0"
+description = "Morphing particle ring-to-butterfly shader animation (ModernGL + GLFW)."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "glfw>=2.7,<3.0",
+    "moderngl>=5.10,<6.0",
+    "numpy>=1.26,<3.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0,<9.0"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
