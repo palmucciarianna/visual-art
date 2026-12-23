@@ -4,6 +4,7 @@ import SwiftUI
 struct ProjectItem: Identifiable {
     let id: String
     let icon: String
+    let langIcon: String
     let title: String
     let subtitle: String
     let accent: Color
@@ -30,7 +31,8 @@ final class StudioViewModel: ObservableObject {
             ProjectItem(
                 id: "bouquet_py",
                 icon: "🌸",
-                title: "Digital Bouquet — Python 🐍",
+                langIcon: "🐍",
+                title: "Digital Bouquet — Python",
                 subtitle: "Procedural Voxel Cloud & Streaming MP4/GIF",
                 accent: Color(red: 1.0, green: 0.49, blue: 0.71),
                 isReady: { FileManager.default.fileExists(atPath: "\(self.home)/.cache/uv-envs/digital-bouquet") },
@@ -40,7 +42,8 @@ final class StudioViewModel: ObservableObject {
             ProjectItem(
                 id: "bouquet_cpp",
                 icon: "🌸",
-                title: "Digital Bouquet — C++ / OpenGL 4.1 ⚡",
+                langIcon: "⚡",
+                title: "Digital Bouquet — C++ / OpenGL 4.1",
                 subtitle: "GPU Instanced Voxel Cubes & GLSL 4.10",
                 accent: Color(red: 0.96, green: 0.45, blue: 0.71),
                 isReady: { FileManager.default.isExecutableFile(atPath: "\(self.home)/.cache/cpp-builds/digital-bouquet/digital_bouquet") },
@@ -50,7 +53,8 @@ final class StudioViewModel: ObservableObject {
             ProjectItem(
                 id: "tree_py",
                 icon: "🎄",
-                title: "Christmas Tree — Python 🐍",
+                langIcon: "🐍",
+                title: "Christmas Tree — Python",
                 subtitle: "ModernGL Real-Time 3D & Instanced Foliage",
                 accent: Color(red: 0.18, green: 0.83, blue: 0.75),
                 isReady: { FileManager.default.fileExists(atPath: "\(self.home)/.cache/uv-envs/christmas-tree") },
@@ -60,7 +64,8 @@ final class StudioViewModel: ObservableObject {
             ProjectItem(
                 id: "tree_cpp",
                 icon: "🎄",
-                title: "Christmas Tree — C++ / OpenGL 4.1 ⚡",
+                langIcon: "⚡",
+                title: "Christmas Tree — C++ / OpenGL 4.1",
                 subtitle: "GPU Instanced Pine Needles, Ornaments & Snow",
                 accent: Color(red: 0.20, green: 0.83, blue: 0.60),
                 isReady: { FileManager.default.isExecutableFile(atPath: "\(self.home)/.cache/cpp-builds/christmas-tree/christmas_tree") },
@@ -181,9 +186,13 @@ struct ContentView: View {
                 ForEach(vm.projects) { item in
                     let ready = item.isReady()
                     HStack(spacing: 12) {
-                        Text(item.icon)
-                            .font(.system(size: 26))
-                            .frame(width: 38)
+                        HStack(spacing: 2) {
+                            Text(item.icon)
+                                .font(.system(size: 24))
+                            Text(item.langIcon)
+                                .font(.system(size: 16))
+                        }
+                        .frame(width: 56, alignment: .leading)
 
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.title)
