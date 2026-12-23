@@ -96,7 +96,14 @@ final class StudioViewModel: ObservableObject {
                 let pdir = "\(root)/digital-bouquet/python"
                 script = """
                 if [ ! -d "\(venv)" ]; then "\(pdir)/setup_mac.sh"; fi
-                cd "\(pdir)" && UV_PROJECT_ENVIRONMENT="\(venv)" uv run python main.py --quality preview && open "\(pdir)/output"
+                cd "\(pdir)" && UV_PROJECT_ENVIRONMENT="\(venv)" uv run python main.py --quality preview
+                if [ -f "\(pdir)/output/digital_bouquet_preview.mp4" ]; then
+                  open "\(pdir)/output/digital_bouquet_preview.mp4"
+                elif [ -f "\(pdir)/output/digital_bouquet_preview.gif" ]; then
+                  open "\(pdir)/output/digital_bouquet_preview.gif"
+                else
+                  open "\(pdir)/output"
+                fi
                 """
             case "bouquet_cpp":
                 let bdir = "\(homeDir)/.cache/cpp-builds/digital-bouquet"
