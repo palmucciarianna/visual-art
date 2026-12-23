@@ -1,0 +1,12 @@
+#version 410 core
+
+in float vAlpha;
+out vec4 FragColor;
+
+void main() {
+    vec2 c = gl_PointCoord - vec2(0.5);
+    float d = length(c) * 2.0;
+    if (d > 1.0) discard;
+    float glow = pow(1.0 - d, 1.6);
+    FragColor = vec4(1.0, 0.96, 0.66, vAlpha * glow);
+}
