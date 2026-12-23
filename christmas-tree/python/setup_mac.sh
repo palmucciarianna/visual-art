@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export UV_PROJECT_ENVIRONMENT="${HOME}/.cache/uv-envs/christmas-tree"
+
+if ! command -v uv >/dev/null 2>&1; then
+  if command -v brew >/dev/null 2>&1; then
+    brew install uv
+  else
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    export PATH="${HOME}/.local/bin:${PATH}"
+  fi
+fi
+
+mkdir -p "${UV_PROJECT_ENVIRONMENT}"
+cd "${SCRIPT_DIR}"
+uv sync --extra dev
+
+echo ""
+echo "Setup complete! Run:"
+echo "  UV_PROJECT_ENVIRONMENT=\"${UV_PROJECT_ENVIRONMENT}\" uv run python main.py"
