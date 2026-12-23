@@ -1,0 +1,114 @@
+"""ModernGL + GLFW real-time 3D Rose renderer."""
+
+from pathlib import Path
+import sys
+import glfw
+import moderngl
+import numpy as np
+
+from src.geometry import build_rose_mesh, look_at, perspective
+
+
+def main() -> int:
+    if not glfw.init():
+        return 1
+    glfw.window_hint(glfw.CONTEXT_VERSION_MAJOR, 4)
+    glfw.window_hint(glfw.CONTEXT_VERSION_MINOR, 1)
+    glfw.window_hint(glfw.OPENGL_PROFILE, glfw.OPENGL_CORE_PROFILE)
+    glfw.window_hint(glfw.OPENGL_FORWARD_COMPAT, True)
+    glfw.window_hint(glfw.SAMPLES, 4)
+
+    window = glfw.create_window(960, 960, "Rose — ModernGL 3D", None, None)
+    if not window:
+        glfw.terminate()
+        return 1
+    glfw.make_context_current(window)
+    glfw.swap_interval(1)
+    ctx = moderngl.create_context()
+    ctx.enable(moderngl.DEPTH_TEST)
+
+    sdir = Path(__file__).resolve().parent / "shaders"
+    prog = ctx.program(
+        vertex_shader=(sdir / "rose.vert").read_text(encoding="utf-8"),
+        fragment_shader=(sdir / "rose.frag").read_text(encoding="utf-8"),
+    )
+    rv, ri = build_rose_mesh()
+    vao = ctx.vertex_array(prog, [(ctx.buffer(rv.tobytes()), "3f 3f 3f", "aPos", "aNormal", "aColor")], ctx.buffer(ri.tobytes()))
+
+    state = {"yaw": 35.0, "pitch": 22.0, "dist": 3.4, "speed": 1.0, "time": 0.0, "paused": False, "drag": False, "lx": 0.0, "ly": 0.0}
+
+    def on_key(_w, k, _s, act, _m):
+        if act not in (glfw.PRESS, glfw.REPEAT):
+            return
+        if k == glfw.KEY_ESCAPE:
+            glfw.set_window_should_close(window, True)
+        elif k == glfw.KEY_SPACE and act == glfw.PRESS:
+            state["paused"] = not state["paused"]
+        elif k == glfw.KEY_R and act == glfw.PRESS:
+            state["time"] = 0.0
+        elif k in (glfw.KEY_UP, glfw.KEY_RIGHT):
+            state["speed"] = min(4.0, state["speed"] + 0.2)
+        elif k in (glfw.KEY_DOWN, glfw.KEY_LEFT):
+            state["speed"] = max(0.1, state["speed"] - 0.2)
+        elif k in (glfw.KEY_EQUAL, glfw.KEY_KP_ADD, glfw.KEY_W):
+            state["dist"] = float(np.clip(state["dist"] - 0.35, 1.4, 10.0))
+        elif k in (glfw.KEY_MINUS, glfw.KEY_KP_SUBTRACT, glfw.KEY_S):
+            state["dist"] = float(np.clip(state["dist"] + 0.35, 1.4, 10.0))
+
+    def on_btn(_w, b, a, _m):
+        if b == glfw.MOUSE_BUTTON_LEFT:
+            state["drag"] = a == glfw.PRESS
+            state["lx"], state["ly"] = glfw.get_cursor_pos(window)
+
+    def on_cur(_w, x, y):
+        if not state["drag"]:
+            return
+        state["yaw"] -= (x - state["lx"]) * 0.35
+        state["pitch"] = float(np.clip(state["pitch"] + (y - state["ly"]) * 0.35, -60.0, 80.0))
+        state["lx"], state["ly"] = x, y
+
+    def on_scroll(_w, _xo, yo):
+        state["dist"] = float(np.clip(state["dist"] - yo * 0.5, 1.4, 10.0))
+
+    glfw.set_key_callback(window, on_key)
+    glfw.set_mouse_button_callback(window, on_btn)
+    glfw.set_cursor_pos_callback(window, on_cur)
+    glfw.set_scroll_callback(window, on_scroll)
+
+    last = glfw.get_time()
+    while not glfw.window_should_close(window):
+        now = glfw.get_time()
+        dt = now - last
+        last = now
+        if not state["paused"]:
+            state["time"] += dt * state["speed"]
+
+        fb_w, fb_h = glfw.get_framebuffer_size(window)
+        ctx.viewport = (0, 0, fb_w, fb_h)
+        ctx.clear(0.031, 0.035, 0.051, 1.0)
+
+        az = np.radians(state["yaw"] + state["time"] * 10.0)
+        el = np.radians(state["pitch"])
+        target = np.array([0.0, 0.0, 0.05], dtype=np.float64)
+        eye = target + np.array([
+            state["dist"] * np.cos(el) * np.cos(az),
+            state["dist"] * np.cos(el) * np.sin(az),
+            state["dist"] * np.sin(el),
+        ])
+        view = look_at(eye, target, np.array([0.0, 0.0, 1.0]))
+        proj = perspective(42.0, fb_w / max(fb_h, 1), 0.1, 30.0)
+
+        prog["uView"].write(view.T.tobytes())
+        prog["uProj"].write(proj.T.tobytes())
+        prog["uCameraPos"].write(eye.astype(np.float32).tobytes())
+        vao.render()
+
+        glfw.swap_buffers(window)
+        glfw.poll_events()
+
+    glfw.terminate()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
