@@ -90,29 +90,30 @@ int main() {
 
     std::vector<RoseVertex> verts;
     std::vector<unsigned int> idx;
-    const glm::vec3 cDeep(0.42f, 0.03f, 0.11f), cVelvet(0.85f, 0.11f, 0.26f), cRim(1.00f, 0.56f, 0.65f);
+    const glm::vec3 cDeep(0.36f, 0.02f, 0.09f), cVelvet(0.88f, 0.10f, 0.28f), cRim(1.00f, 0.62f, 0.72f);
     const float golden = 2.39996323f;
 
-    // 28 spiral petals
-    for (int p = 0; p < 28; ++p) {
-        const float q = static_cast<float>(p) / 27.0f;
+    // 36 spiral ruffled petals
+    for (int p = 0; p < 36; ++p) {
+        const float q = static_cast<float>(p) / 35.0f;
         const float theta = static_cast<float>(p) * golden;
-        const float reach = 0.22f + 0.52f * std::sqrt(q);
-        const float span = 1.32f - 0.52f * q;
-        addParametricGrid(verts, idx, 22, 15, 0.04f + 0.35f * q,
+        const float reach = 0.20f + 0.58f * std::sqrt(q);
+        const float span = 1.36f - 0.54f * q;
+        addParametricGrid(verts, idx, 24, 17, 0.03f + 0.36f * q,
             [&](int iu, int iv) {
-                const float u = 0.03f + 0.97f * static_cast<float>(iu) / 21.0f;
-                const float v = -1.0f + 2.0f * static_cast<float>(iv) / 14.0f;
-                const float cupR = reach * (0.22f + 0.78f * u + 0.14f * std::sin(kPi * u) * std::cos(v * kPi * 0.5f));
+                const float u = 0.03f + 0.97f * static_cast<float>(iu) / 23.0f;
+                const float v = -1.0f + 2.0f * static_cast<float>(iv) / 16.0f;
+                const float ruffle = 0.024f * u * std::sin(v * 5.0f + p);
+                const float cupR = reach * (0.22f + 0.78f * u + 0.15f * std::sin(kPi * u) * std::cos(v * kPi * 0.5f)) + ruffle;
                 const float ang = theta + v * span * (1.0f - 0.62f * u);
-                const float tipCurl = -0.10f * q * std::pow(u, 2.6f);
-                return glm::vec3(cupR * std::cos(ang), cupR * std::sin(ang), 0.66f - 0.22f * q + 0.24f * std::sin(kPi * u) - 0.09f * v * v + tipCurl);
+                const float tipCurl = -0.12f * q * std::pow(u, 2.6f);
+                return glm::vec3(cupR * std::cos(ang), cupR * std::sin(ang), 0.68f - 0.24f * q + 0.26f * std::sin(kPi * u) - 0.09f * v * v + tipCurl + ruffle * 0.6f);
             },
             [&](int iu, int) {
-                const float u = 0.03f + 0.97f * static_cast<float>(iu) / 21.0f;
-                const float tone = std::clamp(0.20f + 0.65f * u + 0.15f * q, 0.0f, 1.0f);
+                const float u = 0.03f + 0.97f * static_cast<float>(iu) / 23.0f;
+                const float tone = std::clamp(0.18f + 0.68f * u + 0.14f * q, 0.0f, 1.0f);
                 glm::vec3 c = glm::mix(cDeep, cVelvet, tone);
-                return (u > 0.86f) ? glm::mix(c, cRim, 0.38f) : c;
+                return (u > 0.84f) ? glm::mix(c, cRim, 0.45f) : c;
             });
     }
 

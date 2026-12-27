@@ -60,33 +60,34 @@ def build_rose_mesh() -> tuple[Float32, Uint32]:
                 b = a + w
                 indices.extend([a, a + 1, b, b, a + 1, b + 1])
 
-    # 1. 28 spiral-layered cupped rose petals
-    nu, nv = 22, 15
+    # 1. 36 spiral-layered ruffled & cupped rose petals
+    nu, nv = 24, 17
     u = np.linspace(0.03, 1.0, nu)
     v = np.linspace(-1.0, 1.0, nv)
     U, V = np.meshgrid(u, v)
-    c_deep = np.array([0.42, 0.03, 0.11])
-    c_velvet = np.array([0.85, 0.11, 0.26])
-    c_rim = np.array([1.00, 0.56, 0.65])
+    c_deep = np.array([0.36, 0.02, 0.09])
+    c_velvet = np.array([0.88, 0.10, 0.28])
+    c_rim = np.array([1.00, 0.62, 0.72])
     golden = 2.39996323
 
-    for i in range(28):
-        q = i / 27.0
+    for i in range(36):
+        q = i / 35.0
         theta = i * golden
-        reach = 0.22 + 0.52 * np.sqrt(q)
-        span = 1.32 - 0.52 * q
-        cup_r = reach * (0.22 + 0.78 * U + 0.14 * np.sin(np.pi * U) * np.cos(V * np.pi * 0.5))
+        reach = 0.20 + 0.58 * np.sqrt(q)
+        span = 1.36 - 0.54 * q
+        ruffle = 0.024 * U * np.sin(V * 5.0 + i)
+        cup_r = reach * (0.22 + 0.78 * U + 0.15 * np.sin(np.pi * U) * np.cos(V * np.pi * 0.5)) + ruffle
         ang = theta + V * span * (1.0 - 0.62 * U)
         X = cup_r * np.cos(ang)
         Y = cup_r * np.sin(ang)
-        tip_curl = -0.10 * q * (U**2.6)
-        Z = 0.66 - 0.22 * q + 0.24 * np.sin(np.pi * U) - 0.09 * (V**2) + tip_curl
+        tip_curl = -0.12 * q * (U**2.6)
+        Z = 0.68 - 0.24 * q + 0.26 * np.sin(np.pi * U) - 0.09 * (V**2) + tip_curl + ruffle * 0.6
         pts = np.stack([X, Y, Z], axis=-1)
 
-        tone = np.clip(0.20 + 0.65 * U + 0.15 * q, 0.0, 1.0)
+        tone = np.clip(0.18 + 0.68 * U + 0.14 * q, 0.0, 1.0)
         cols = c_deep[None, None, :] * (1.0 - tone[..., None]) + c_velvet[None, None, :] * tone[..., None]
-        cols[U > 0.86] = 0.62 * cols[U > 0.86] + 0.38 * c_rim
-        add_grid(pts, cols, delay=0.04 + 0.35 * q)
+        cols[U > 0.84] = 0.55 * cols[U > 0.84] + 0.45 * c_rim
+        add_grid(pts, cols, delay=0.03 + 0.36 * q)
 
     # 2. Central tight bud
     bu = np.linspace(0.0, 2.0 * np.pi, 22)
