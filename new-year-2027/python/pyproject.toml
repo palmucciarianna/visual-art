@@ -1,0 +1,16 @@
+[project]
+name = "new-year-2027"
+version = "0.1.0"
+description = "Generative New Year 2027 night landscape with mountains, lake reflections, and fireworks (Pygame)."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pygame>=2.6,<3.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0,<9.0"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
