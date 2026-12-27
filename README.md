@@ -23,9 +23,17 @@ A collection of **9 procedural visual-art experiments**, each implemented twice:
 On **macOS**, double-click [`launchers/studio.command`](launchers/studio.command) to open the **Visual Art Studio** desktop app and launch any of the 18 implementations with one click.
 
 Interactive controls for real-time OpenGL / ModernGL windows:
-- **Left Mouse Drag**: Orbit camera (3D scenes)
-- **Scroll Wheel** or **`+` / `-` / `W` / `S`**: Zoom in/out (3D scenes)
+- **Left Mouse Drag**: Orbit camera / look around (3D scenes)
+- **Scroll Wheel** or **`+` / `-` / `W` / `S`**: Zoom in/out (or **WASD + Q/E** flight in *Her Garden 3D*)
 - **Space**: Pause / Resume
 - **R**: Restart animation
-- **Arrow Keys**: Adjust speed
+- **Arrow Keys**: Adjust speed (or move in *Her Garden 3D*)
 - **ESC**: Exit
+
+## Sharing with a Basic User (No Dev Setup Required for Python)
+
+If you want to share these projects with someone on macOS who doesn't have Python or developer tools installed:
+1. **Share the entire `visual-art/` folder** (via `git clone` or as a `.zip` archive) — do **not** send a single `.command` file alone, because all launcher paths are relative to the root `visual-art/` folder.
+2. **First-time Gatekeeper note (macOS ZIP/AirDrop/WhatsApp)**: If the folder was received as a ZIP instead of `git clone`, macOS may block double-clicking `.command` files the first time. Simply **Right-click → Open** on `launchers/studio.command` (or run `chmod +x launchers/*.command` if permissions were stripped).
+3. **Python (`🐍`) projects work out of the box**: `launchers/studio.command` automatically falls back to `launchers/menu.command` if `swiftc` is missing, and each Python project automatically installs `uv`, Python, and all dependencies into `~/.cache/uv-envs/` on first launch.
+4. **C++ (`⚡`) projects** require `cmake` and Apple's `Xcode Command Line Tools` (`clang++`) to compile on first run.
