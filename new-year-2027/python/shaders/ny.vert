@@ -3,13 +3,14 @@
 layout (location = 0) in vec2 aPos;
 layout (location = 1) in vec3 aColor;
 layout (location = 2) in float aSize;
-layout (location = 3) in float aKind;   // 0=static, 1=star/moon, 2=water, 3=wind(pine), 4=crane, 5=title2027
+layout (location = 3) in float aKind;   // 0=static/mtn, 1=star/moon, 2=water, 3=wind(pine), 4=crane, 5=title2027
 layout (location = 4) in float aPhase;
 
 uniform float uTime;
 
 out vec3 vColor;
 out float vAlpha;
+out float vKind;
 out float vSeed;
 
 float smooth01(float x) {
@@ -20,7 +21,7 @@ float smooth01(float x) {
 void main() {
     vec2 p = aPos;
     float alpha = 0.92;
-    float sz = aSize;
+    float sz = max(aSize * 2.1, 6.5);
 
     if (aKind > 0.5 && aKind < 1.5) {
         alpha = 0.55 + 0.45 * sin(uTime * 2.5 + aPhase);
@@ -34,12 +35,13 @@ void main() {
         p.y += sin(uTime * 4.5 + aPhase) * 0.008;
     } else if (aKind > 4.5) {
         float appear = smooth01((uTime - 0.6) / 2.2);
-        alpha = appear * (0.85 + 0.15 * sin(uTime * 3.0 + aPhase));
-        sz *= (0.5 + 0.5 * appear);
+        alpha = appear * (0.88 + 0.12 * sin(uTime * 3.0 + aPhase));
+        sz = 10.0 * (0.5 + 0.5 * appear);
     }
 
     vColor = aColor;
     vAlpha = alpha;
+    vKind = aKind;
     vSeed = aPhase;
     gl_PointSize = sz;
     gl_Position = vec4(p, 0.0, 1.0);
