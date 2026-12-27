@@ -1,11 +1,13 @@
 [project]
 name = "botanical-bouquet"
 version = "0.1.0"
-description = "Progressive botanical digital bouquet with parametric stems, leaves, buds, and layered roses (Pygame)."
+description = "3D stippled botanical digital bouquet with soil bed, swaying stems, leaves, and 25-petal roses (ModernGL + GLFW)."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "pygame>=2.6,<3.0",
+    "glfw>=2.7,<3.0",
+    "moderngl>=5.10,<6.0",
+    "numpy>=1.26,<3.0",
 ]
 
 [project.optional-dependencies]
