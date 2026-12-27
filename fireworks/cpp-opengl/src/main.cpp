@@ -15,6 +15,7 @@ namespace {
 struct CityVertex { glm::vec2 pos; glm::vec3 color; };
 struct PointVertex { glm::vec2 pos; glm::vec3 color; float size; float alpha; };
 struct Particle { glm::vec2 pos; glm::vec2 vel; glm::vec3 color; float life; float size; };
+struct Rocket { glm::vec2 pos; glm::vec2 vel; float targetY; int colorIdx; };
 
 unsigned int loadProgram(const std::string& vPath, const std::string& fPath) {
     auto read = [](const std::string& p) { std::ifstream f(p); std::stringstream ss; ss << f.rdbuf(); return ss.str(); };
@@ -30,26 +31,32 @@ unsigned int loadProgram(const std::string& vPath, const std::string& fPath) {
 struct AppState {
     std::mt19937 rng{7};
     std::vector<Particle> particles;
-    float burstTimer = 0.0f;
+    std::vector<Rocket> rockets;
+    float rocketTimer = 0.0f;
     float speed = 1.0f;
     int burstIdx = 0;
     bool paused = false;
 
-    void spawnBurst() {
-        static const glm::vec3 palette[6] = {
-            {1.00f, 0.82f, 0.40f}, {1.00f, 0.36f, 0.45f}, {0.61f, 0.96f, 1.00f},
-            {0.80f, 0.71f, 0.86f}, {1.00f, 1.00f, 1.00f}, {0.72f, 0.95f, 0.55f},
-        };
-        std::uniform_real_distribution<float> xDist(-0.72f, 0.72f), yDist(0.05f, 0.72f);
-        std::uniform_real_distribution<float> angDist(0.0f, 6.2831853f), spdDist(0.22f, 0.88f), szDist(6.0f, 14.0f);
-        std::uniform_int_distribution<int> cntDist(95, 165);
+    static constexpr glm::vec3 palette[6] = {
+        {1.00f, 0.82f, 0.36f}, {1.00f, 0.34f, 0.48f}, {0.45f, 0.92f, 1.00f},
+        {0.84f, 0.62f, 1.00f}, {0.66f, 0.98f, 0.56f}, {1.00f, 0.58f, 0.25f},
+    };
 
-        const glm::vec2 center(xDist(rng), yDist(rng));
-        const glm::vec3 col = palette[burstIdx++ % 6];
-        const int n = cntDist(rng);
+    void launchRocket() {
+        std::uniform_real_distribution<float> xD(-0.72f, 0.72f), vxD(-0.12f, 0.12f), vyD(1.05f, 1.45f), tyD(0.18f, 0.74f);
+        rockets.push_back({{xD(rng), -0.68f}, {vxD(rng), vyD(rng)}, tyD(rng), burstIdx++ % 6});
+    }
+
+    void spawnBurst(glm::vec2 center, int colIdx) {
+        std::uniform_real_distribution<float> angD(0.0f, 6.2831853f), spdD(0.18f, 0.88f), szD(6.0f, 14.0f);
+        std::normal_distribution<float> n03(0.0f, 0.03f);
+        const int kind = burstIdx % 3;
+        const int n = (kind == 1) ? 200 : 170;
+        const glm::vec3 c1 = palette[colIdx], c2 = palette[(colIdx + 2) % 6];
         for (int i = 0; i < n; ++i) {
-            const float a = angDist(rng), sp = spdDist(rng);
-            particles.push_back({center, {std::cos(a) * sp, std::sin(a) * sp}, col, 1.0f, szDist(rng)});
+            const float a = angD(rng);
+            const float sp = (kind == 1) ? (((i % 2 == 0) ? 0.62f : 0.34f) + n03(rng)) : spdD(rng);
+            particles.push_back({center, {std::cos(a) * sp, std::sin(a) * sp}, (i % 3 == 0) ? c2 : c1, 1.0f, szD(rng)});
         }
     }
 };
@@ -78,18 +85,37 @@ int main() {
     unsigned int progPts = loadProgram("shaders/fw_point.vert", "shaders/fw_point.frag");
 
     AppState st;
-    std::uniform_real_distribution<float> wDist(0.045f, 0.10f), hDist(0.08f, 0.34f);
-    std::uniform_real_distribution<float> sxDist(-1.0f, 1.0f), syDist(-0.5f, 0.98f), ssDist(2.0f, 4.5f), saDist(0.25f, 0.65f);
+    std::uniform_real_distribution<float> u01(0.0f, 1.0f), wD(0.055f, 0.11f), hD(0.10f, 0.42f);
+    std::uniform_real_distribution<float> sxD(-1.0f, 1.0f), syD(-0.60f, 0.98f), ssD(1.8f, 4.2f), saD(0.25f, 0.75f);
 
+    const float waterY = -0.68f;
     std::vector<CityVertex> city;
-    const glm::vec3 cityCol(0.063f, 0.102f, 0.169f);
-    for (int i = 0; i < 26; ++i) {
-        const float x0 = -1.0f + 2.0f * static_cast<float>(i) / 26.0f, x1 = x0 + wDist(st.rng), y0 = -1.0f, y1 = -1.0f + hDist(st.rng);
-        city.push_back({{x0, y0}, cityCol}); city.push_back({{x1, y0}, cityCol}); city.push_back({{x1, y1}, cityCol});
-        city.push_back({{x0, y0}, cityCol}); city.push_back({{x1, y1}, cityCol}); city.push_back({{x0, y1}, cityCol});
+    const glm::vec3 bCol(0.045f, 0.072f, 0.125f);
+    for (int i = 0; i < 28; ++i) {
+        const float x0 = -1.0f + 2.0f * static_cast<float>(i) / 28.0f, x1 = x0 + wD(st.rng);
+        const float y0 = waterY, y1 = waterY + hD(st.rng);
+        city.push_back({{x0, y0}, bCol}); city.push_back({{x1, y0}, bCol}); city.push_back({{x1, y1}, bCol});
+        city.push_back({{x0, y0}, bCol}); city.push_back({{x1, y1}, bCol}); city.push_back({{x0, y1}, bCol});
+        const int rows = static_cast<int>((y1 - y0) / 0.032f), cols = std::max(1, static_cast<int>((x1 - x0) / 0.022f));
+        for (int r = 1; r < rows; ++r) {
+            for (int c = 0; c < cols; ++c) {
+                if (u01(st.rng) < 0.36f) {
+                    const float wx = x0 + 0.008f + c * 0.020f, wy = y0 + 0.012f + r * 0.030f;
+                    if (wx + 0.008f < x1 && wy + 0.012f < y1) {
+                        const glm::vec3 wc = (u01(st.rng) < 0.7f) ? glm::vec3(1.0f, 0.84f, 0.48f) : glm::vec3(0.65f, 0.88f, 1.0f);
+                        city.push_back({{wx, wy}, wc}); city.push_back({{wx + 0.008f, wy}, wc}); city.push_back({{wx + 0.008f, wy + 0.012f}, wc});
+                        city.push_back({{wx, wy}, wc}); city.push_back({{wx + 0.008f, wy + 0.012f}, wc}); city.push_back({{wx, wy + 0.012f}, wc});
+                    }
+                }
+            }
+        }
     }
+    const glm::vec3 w0(0.02f, 0.04f, 0.09f), w1(0.01f, 0.02f, 0.05f);
+    city.push_back({{-1.0f, -1.0f}, w1}); city.push_back({{1.0f, -1.0f}, w1}); city.push_back({{1.0f, waterY}, w0});
+    city.push_back({{-1.0f, -1.0f}, w1}); city.push_back({{1.0f, waterY}, w0}); city.push_back({{-1.0f, waterY}, w0});
+
     std::vector<PointVertex> stars;
-    for (int i = 0; i < 130; ++i) stars.push_back({{sxDist(st.rng), syDist(st.rng)}, {0.85f, 0.90f, 1.0f}, ssDist(st.rng), saDist(st.rng)});
+    for (int i = 0; i < 180; ++i) stars.push_back({{sxD(st.rng), syD(st.rng)}, {0.85f, 0.90f, 1.0f}, ssD(st.rng), saD(st.rng)});
 
     unsigned int vaoCity, vboCity, vaoStars, vboStars, vaoFw, vboFw;
     glGenVertexArrays(1, &vaoCity); glGenBuffers(1, &vboCity);
@@ -108,8 +134,8 @@ int main() {
         glEnableVertexAttribArray(3); glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, sizeof(PointVertex), reinterpret_cast<void*>(offsetof(PointVertex, alpha)));
     };
     setupPtVao(vaoStars, vboStars, stars.data(), stars.size() * sizeof(PointVertex), GL_STATIC_DRAW);
-    setupPtVao(vaoFw, vboFw, nullptr, 4096 * sizeof(PointVertex), GL_DYNAMIC_DRAW);
-    st.spawnBurst();
+    setupPtVao(vaoFw, vboFw, nullptr, 16384 * sizeof(PointVertex), GL_DYNAMIC_DRAW);
+    st.launchRocket();
 
     glfwSetWindowUserPointer(window, &st);
     glfwSetKeyCallback(window, [](GLFWwindow* w, int k, int, int act, int) {
@@ -117,7 +143,7 @@ int main() {
         auto* s = static_cast<AppState*>(glfwGetWindowUserPointer(w));
         if (k == GLFW_KEY_ESCAPE) glfwSetWindowShouldClose(w, GLFW_TRUE);
         else if (k == GLFW_KEY_SPACE && act == GLFW_PRESS) s->paused = !s->paused;
-        else if (k == GLFW_KEY_R && act == GLFW_PRESS) s->spawnBurst();
+        else if (k == GLFW_KEY_R && act == GLFW_PRESS) s->launchRocket();
         else if (k == GLFW_KEY_UP || k == GLFW_KEY_RIGHT) s->speed = std::min(3.0f, s->speed + 0.2f);
         else if (k == GLFW_KEY_DOWN || k == GLFW_KEY_LEFT) s->speed = std::max(0.2f, s->speed - 0.2f);
     });
@@ -130,37 +156,48 @@ int main() {
         lastT = now;
 
         if (!st.paused) {
-            st.burstTimer += dt;
-            if (st.burstTimer >= 0.55f) { st.burstTimer = 0.0f; st.spawnBurst(); }
+            st.rocketTimer += dt;
+            if (st.rocketTimer >= 0.45f) { st.rocketTimer = 0.0f; st.launchRocket(); }
+            for (auto it = st.rockets.begin(); it != st.rockets.end();) {
+                it->pos += it->vel * dt;
+                it->vel.y -= 0.42f * dt;
+                st.particles.push_back({it->pos, {0.0f, 0.0f}, {1.0f, 0.90f, 0.65f}, 0.45f, 9.0f});
+                if (it->pos.y >= it->targetY || it->vel.y <= 0.15f) {
+                    st.spawnBurst(it->pos, it->colorIdx);
+                    it = st.rockets.erase(it);
+                } else {
+                    ++it;
+                }
+            }
             for (auto& p : st.particles) {
                 p.pos += p.vel * dt;
-                p.vel.y -= 0.52f * dt;
-                p.vel *= (1.0f - 0.65f * dt);
-                p.life -= 0.68f * dt;
+                p.vel.y -= 0.46f * dt;
+                p.vel *= (1.0f - 0.72f * dt);
+                p.life -= 0.62f * dt;
             }
             st.particles.erase(std::remove_if(st.particles.begin(), st.particles.end(), [](const Particle& p) {
-                return p.life <= 0.0f || p.pos.y <= -0.95f;
+                return p.life <= 0.0f || p.pos.y <= -0.68f;
             }), st.particles.end());
         }
 
         int fbW = 0, fbH = 0;
         glfwGetFramebufferSize(window, &fbW, &fbH);
         glViewport(0, 0, fbW, fbH);
-        glClearColor(0.020f, 0.031f, 0.071f, 1.0f);
+        glClearColor(0.016f, 0.024f, 0.058f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
 
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glUseProgram(progPts);
-        glBindVertexArray(vaoStars);
-        glDrawArrays(GL_POINTS, 0, static_cast<GLsizei>(stars.size()));
-
+        glBindVertexArray(vaoStars); glDrawArrays(GL_POINTS, 0, static_cast<GLsizei>(stars.size()));
         glUseProgram(progCity);
-        glBindVertexArray(vaoCity);
-        glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(city.size()));
+        glBindVertexArray(vaoCity); glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(city.size()));
 
         if (!st.particles.empty()) {
             gpuPts.clear();
-            for (const auto& p : st.particles) gpuPts.push_back({p.pos, p.color, p.size * p.life, p.life});
+            for (const auto& p : st.particles) {
+                gpuPts.push_back({p.pos, p.color, p.size * p.life, p.life});
+                gpuPts.push_back({{p.pos.x, -0.68f - (p.pos.y + 0.68f) * 0.28f}, p.color * 0.65f, p.size * p.life * 0.85f, p.life * 0.35f});
+            }
             glBindBuffer(GL_ARRAY_BUFFER, vboFw);
             glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(gpuPts.size() * sizeof(PointVertex)), gpuPts.data(), GL_DYNAMIC_DRAW);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE);
