@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <random>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -14,7 +15,8 @@
 namespace {
 
 constexpr float kPi = 3.14159265f;
-struct RoseVertex { glm::vec3 pos; glm::vec3 normal; glm::vec3 color; };
+struct RoseVertex { glm::vec3 pos; glm::vec3 normal; glm::vec3 color; float delay; };
+struct EmberVertex { glm::vec3 pos; float phase; };
 
 unsigned int loadProgram(const std::string& vPath, const std::string& fPath) {
     auto read = [](const std::string& p) { std::ifstream f(p); std::stringstream ss; ss << f.rdbuf(); return ss.str(); };
@@ -28,21 +30,13 @@ unsigned int loadProgram(const std::string& vPath, const std::string& fPath) {
 }
 
 template <typename EvalFn, typename ColorFn>
-void addParametricGrid(
-    std::vector<RoseVertex>& verts,
-    std::vector<unsigned int>& idx,
-    int nu,
-    int nv,
-    EvalFn evalPos,
-    ColorFn evalCol
-) {
+void addParametricGrid(std::vector<RoseVertex>& verts, std::vector<unsigned int>& idx, int nu, int nv, float delay, EvalFn evalPos, ColorFn evalCol) {
     const unsigned int base = static_cast<unsigned int>(verts.size());
     std::vector<glm::vec3> grid(static_cast<std::size_t>(nu * nv));
-    for (int i = 0; i < nu; ++i) {
-        for (int j = 0; j < nv; ++j) {
+    for (int i = 0; i < nu; ++i)
+        for (int j = 0; j < nv; ++j)
             grid[static_cast<std::size_t>(i * nv + j)] = evalPos(i, j);
-        }
-    }
+
     for (int i = 0; i < nu; ++i) {
         for (int j = 0; j < nv; ++j) {
             const int i0 = std::max(0, i - 1), i1 = std::min(nu - 1, i + 1);
@@ -51,21 +45,20 @@ void addParametricGrid(
             const glm::vec3 dv = grid[static_cast<std::size_t>(i * nv + j1)] - grid[static_cast<std::size_t>(i * nv + j0)];
             glm::vec3 n = glm::cross(du, dv);
             const float len = glm::length(n);
-            n = (len > 1e-6f) ? (n / len) : glm::vec3(0.0f, 0.0f, 1.0f);
-            verts.push_back({grid[static_cast<std::size_t>(i * nv + j)], n, evalCol(i, j)});
+            n = (len > 1e-6f) ? (n / len) : glm::vec3(0, 0, 1);
+            verts.push_back({grid[static_cast<std::size_t>(i * nv + j)], n, evalCol(i, j), delay});
         }
     }
     for (int i = 0; i < nu - 1; ++i) {
         for (int j = 0; j < nv - 1; ++j) {
-            const unsigned int a = base + static_cast<unsigned int>(i * nv + j);
-            const unsigned int b = a + static_cast<unsigned int>(nv);
+            const unsigned int a = base + static_cast<unsigned int>(i * nv + j), b = a + static_cast<unsigned int>(nv);
             idx.insert(idx.end(), {a, a + 1, b, b, a + 1, b + 1});
         }
     }
 }
 
 struct AppState {
-    float yaw = 35.0f, pitch = 22.0f, dist = 3.4f, speed = 1.0f, timeAcc = 0.0f;
+    float yaw = 35.0f, pitch = 24.0f, dist = 3.1f, speed = 1.0f, timeAcc = 0.0f;
     bool paused = false, dragging = false;
     double lx = 0.0, ly = 0.0;
 };
@@ -87,78 +80,110 @@ int main() {
     glfwMakeContextCurrent(window);
     glfwSwapInterval(1);
     if (!gladLoadGLLoader(reinterpret_cast<GLADloadproc>(glfwGetProcAddress))) return 1;
+
     glEnable(GL_DEPTH_TEST);
+    glEnable(GL_BLEND);
+    glEnable(GL_PROGRAM_POINT_SIZE);
 
     unsigned int prog = loadProgram("shaders/rose.vert", "shaders/rose.frag");
+    unsigned int progEmb = loadProgram("shaders/ember.vert", "shaders/ember.frag");
 
     std::vector<RoseVertex> verts;
     std::vector<unsigned int> idx;
-    const glm::vec3 innerCol(0.74f, 0.09f, 0.24f), outerCol(0.90f, 0.18f, 0.31f), rimCol(1.00f, 0.51f, 0.58f);
+    const glm::vec3 cDeep(0.42f, 0.03f, 0.11f), cVelvet(0.85f, 0.11f, 0.26f), cRim(1.00f, 0.56f, 0.65f);
+    const float golden = 2.39996323f;
 
-    for (int p = 0; p < 21; ++p) {
-        const int layer = p / 7;
-        const float theta = static_cast<float>(p) * (2.0f * kPi / 7.0f) + static_cast<float>(layer) * 0.45f;
-        const float radius = 0.18f + 0.17f * static_cast<float>(layer);
-        const float height = 0.45f + 0.16f * static_cast<float>(layer);
-        addParametricGrid(verts, idx, 24, 16,
+    // 28 spiral petals
+    for (int p = 0; p < 28; ++p) {
+        const float q = static_cast<float>(p) / 27.0f;
+        const float theta = static_cast<float>(p) * golden;
+        const float reach = 0.22f + 0.52f * std::sqrt(q);
+        const float span = 1.32f - 0.52f * q;
+        addParametricGrid(verts, idx, 22, 15, 0.04f + 0.35f * q,
             [&](int iu, int iv) {
-                const float u = static_cast<float>(iu) / 23.0f;
-                const float v = -1.0f + 2.0f * static_cast<float>(iv) / 15.0f;
-                const float width = (0.12f + 0.24f * u) * std::sqrt(std::max(0.0f, 1.0f - v * v));
-                const float R = radius + u * 0.44f;
-                return glm::vec3(
-                    R * std::cos(theta) - width * std::sin(theta),
-                    R * std::sin(theta) + width * std::cos(theta),
-                    height + 0.19f * std::sin(kPi * u) - 0.12f * v * v + 0.06f * std::cos(theta * 3.0f) * u
-                );
+                const float u = 0.03f + 0.97f * static_cast<float>(iu) / 21.0f;
+                const float v = -1.0f + 2.0f * static_cast<float>(iv) / 14.0f;
+                const float cupR = reach * (0.22f + 0.78f * u + 0.14f * std::sin(kPi * u) * std::cos(v * kPi * 0.5f));
+                const float ang = theta + v * span * (1.0f - 0.62f * u);
+                const float tipCurl = -0.10f * q * std::pow(u, 2.6f);
+                return glm::vec3(cupR * std::cos(ang), cupR * std::sin(ang), 0.66f - 0.22f * q + 0.24f * std::sin(kPi * u) - 0.09f * v * v + tipCurl);
             },
             [&](int iu, int) {
-                const float u = static_cast<float>(iu) / 23.0f;
-                glm::vec3 c = (layer < 2) ? innerCol : outerCol;
-                return (u > 0.86f) ? glm::mix(c, rimCol, 0.35f) : c;
+                const float u = 0.03f + 0.97f * static_cast<float>(iu) / 21.0f;
+                const float tone = std::clamp(0.20f + 0.65f * u + 0.15f * q, 0.0f, 1.0f);
+                glm::vec3 c = glm::mix(cDeep, cVelvet, tone);
+                return (u > 0.86f) ? glm::mix(c, cRim, 0.38f) : c;
             });
     }
 
     // Bud
-    addParametricGrid(verts, idx, 16, 24,
+    addParametricGrid(verts, idx, 14, 22, 0.0f,
         [](int iv, int iu) {
-            const float v = kPi * static_cast<float>(iv) / 15.0f, u = 2.0f * kPi * static_cast<float>(iu) / 23.0f;
-            return glm::vec3(0.20f * std::sin(v) * std::cos(u), 0.20f * std::sin(v) * std::sin(u), 0.62f + 0.25f * std::cos(v));
+            const float v = kPi * static_cast<float>(iv) / 13.0f, u = 2.0f * kPi * static_cast<float>(iu) / 21.0f;
+            return glm::vec3(0.16f * std::sin(v) * std::cos(u), 0.16f * std::sin(v) * std::sin(u), 0.68f + 0.22f * std::cos(v));
         },
-        [](int, int) { return glm::vec3(0.66f, 0.05f, 0.20f); });
+        [](int, int) { return glm::vec3(0.52f, 0.04f, 0.15f); });
+
+    // 5 Sepals
+    for (int k = 0; k < 5; ++k) {
+        const float ka = static_cast<float>(k) * (2.0f * kPi / 5.0f);
+        addParametricGrid(verts, idx, 12, 9, -1.0f,
+            [&](int iu, int iv) {
+                const float u = static_cast<float>(iu) / 11.0f, v = -1.0f + 2.0f * static_cast<float>(iv) / 8.0f;
+                const float sr = 0.06f + 0.34f * u, sw = 0.09f * (1.0f - u);
+                const float sa = ka + v * sw / std::max(sr, 0.05f);
+                return glm::vec3(sr * std::cos(sa), sr * std::sin(sa), 0.38f - 0.12f * u + 0.04f * v * v);
+            },
+            [](int, int) { return glm::vec3(0.18f, 0.48f, 0.24f); });
+    }
 
     // Stem
-    addParametricGrid(verts, idx, 30, 13,
+    addParametricGrid(verts, idx, 32, 13, -1.0f,
         [](int iz, int ia) {
-            const float z = -1.15f + 1.53f * static_cast<float>(iz) / 29.0f;
+            const float z = -1.20f + 1.60f * static_cast<float>(iz) / 31.0f;
             const float a = 2.0f * kPi * static_cast<float>(ia) / 12.0f;
-            return glm::vec3(0.08f * std::sin(z * 2.0f) + 0.045f * std::cos(a), 0.08f * std::cos(z * 2.0f) + 0.045f * std::sin(a), z);
+            return glm::vec3(0.075f * std::sin(z * 2.0f) + 0.042f * std::cos(a), 0.075f * std::cos(z * 2.0f) + 0.042f * std::sin(a), z);
         },
-        [](int, int) { return glm::vec3(0.24f, 0.61f, 0.34f); });
+        [](int, int) { return glm::vec3(0.20f, 0.54f, 0.29f); });
 
-    // Two leaves
-    for (float side : {-1.0f, 1.0f}) {
-        addParametricGrid(verts, idx, 18, 11,
+    // 4 Leaves
+    const struct { float side, zOff, rotY; } leafCfg[4] = {{-1.0f,-0.30f,0.0f},{1.0f,-0.45f,0.3f},{-0.8f,-0.70f,-0.4f},{0.9f,-0.82f,0.5f}};
+    for (const auto& lc : leafCfg) {
+        addParametricGrid(verts, idx, 18, 11, -1.0f,
             [&](int iu, int iv) {
                 const float u = static_cast<float>(iu) / 17.0f, v = -1.0f + 2.0f * static_cast<float>(iv) / 10.0f;
-                return glm::vec3(side * (0.06f + 0.68f * u), 0.14f * std::sin(u * kPi) + 0.18f * v * std::sin(kPi * u), -0.45f + 0.35f * u + 0.05f * v * v);
+                return glm::vec3(
+                    lc.side * (0.06f + 0.65f * u) * std::cos(lc.rotY),
+                    0.15f * std::sin(u * kPi) + 0.19f * v * std::sin(kPi * u) + lc.side * 0.25f * u * std::sin(lc.rotY),
+                    lc.zOff + 0.32f * u - 0.10f * u * u + 0.05f * v * v
+                );
             },
             [](int, int iv) {
                 const float v = -1.0f + 2.0f * static_cast<float>(iv) / 10.0f;
-                return (std::abs(v) < 0.18f) ? glm::vec3(0.63f, 0.86f, 0.51f) : glm::vec3(0.33f, 0.72f, 0.42f);
+                return (std::abs(v) < 0.18f) ? glm::vec3(0.52f, 0.80f, 0.44f) : glm::vec3(0.24f, 0.62f, 0.34f);
             });
     }
 
-    unsigned int vao, vbo, ebo;
+    std::mt19937 rng(9);
+    std::uniform_real_distribution<float> u11(-1.1f, 1.1f), uZ(-0.8f, 1.2f), uPh(0.0f, 2.0f * kPi);
+    std::vector<EmberVertex> embers;
+    for (int i = 0; i < 90; ++i) embers.push_back({{u11(rng), u11(rng), uZ(rng)}, uPh(rng)});
+
+    unsigned int vao, vbo, ebo, vaoEmb, vboEmb;
     glGenVertexArrays(1, &vao); glGenBuffers(1, &vbo); glGenBuffers(1, &ebo);
     glBindVertexArray(vao);
-    glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(verts.size() * sizeof(RoseVertex)), verts.data(), GL_STATIC_DRAW);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(idx.size() * sizeof(unsigned int)), idx.data(), GL_STATIC_DRAW);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo); glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(verts.size() * sizeof(RoseVertex)), verts.data(), GL_STATIC_DRAW);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo); glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(idx.size() * sizeof(unsigned int)), idx.data(), GL_STATIC_DRAW);
     glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(RoseVertex), reinterpret_cast<void*>(offsetof(RoseVertex, pos)));
     glEnableVertexAttribArray(1); glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(RoseVertex), reinterpret_cast<void*>(offsetof(RoseVertex, normal)));
     glEnableVertexAttribArray(2); glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(RoseVertex), reinterpret_cast<void*>(offsetof(RoseVertex, color)));
+    glEnableVertexAttribArray(3); glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, sizeof(RoseVertex), reinterpret_cast<void*>(offsetof(RoseVertex, delay)));
+
+    glGenVertexArrays(1, &vaoEmb); glGenBuffers(1, &vboEmb);
+    glBindVertexArray(vaoEmb);
+    glBindBuffer(GL_ARRAY_BUFFER, vboEmb); glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(embers.size() * sizeof(EmberVertex)), embers.data(), GL_STATIC_DRAW);
+    glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(EmberVertex), reinterpret_cast<void*>(offsetof(EmberVertex, pos)));
+    glEnableVertexAttribArray(1); glVertexAttribPointer(1, 1, GL_FLOAT, GL_FALSE, sizeof(EmberVertex), reinterpret_cast<void*>(offsetof(EmberVertex, phase)));
 
     AppState st;
     glfwSetWindowUserPointer(window, &st);
@@ -199,22 +224,33 @@ int main() {
         int fbW = 0, fbH = 0;
         glfwGetFramebufferSize(window, &fbW, &fbH);
         glViewport(0, 0, fbW, fbH);
-        glClearColor(0.031f, 0.035f, 0.051f, 1.0f);
+        glClearColor(0.035f, 0.020f, 0.030f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        const float az = glm::radians(st.yaw + st.timeAcc * 10.0f);
+        const float az = glm::radians(st.yaw + st.timeAcc * 12.0f);
         const float el = glm::radians(st.pitch);
-        const glm::vec3 target(0.0f, 0.0f, 0.05f);
+        const glm::vec3 target(0.0f, 0.0f, 0.12f);
         const glm::vec3 eye = target + glm::vec3(st.dist * std::cos(el) * std::cos(az), st.dist * std::cos(el) * std::sin(az), st.dist * std::sin(el));
         const glm::mat4 view = glm::lookAt(eye, target, glm::vec3(0.0f, 0.0f, 1.0f));
         const glm::mat4 proj = glm::perspective(glm::radians(42.0f), static_cast<float>(fbW) / std::max(fbH, 1), 0.1f, 30.0f);
 
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glUseProgram(prog);
         glUniformMatrix4fv(glGetUniformLocation(prog, "uView"), 1, GL_FALSE, glm::value_ptr(view));
         glUniformMatrix4fv(glGetUniformLocation(prog, "uProj"), 1, GL_FALSE, glm::value_ptr(proj));
         glUniform3fv(glGetUniformLocation(prog, "uCameraPos"), 1, glm::value_ptr(eye));
+        glUniform1f(glGetUniformLocation(prog, "uBloom"), std::clamp(st.timeAcc / 5.5f, 0.0f, 1.0f));
+        glUniform1f(glGetUniformLocation(prog, "uTime"), st.timeAcc);
         glBindVertexArray(vao);
         glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(idx.size()), GL_UNSIGNED_INT, nullptr);
+
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+        glUseProgram(progEmb);
+        glUniformMatrix4fv(glGetUniformLocation(progEmb, "uView"), 1, GL_FALSE, glm::value_ptr(view));
+        glUniformMatrix4fv(glGetUniformLocation(progEmb, "uProj"), 1, GL_FALSE, glm::value_ptr(proj));
+        glUniform1f(glGetUniformLocation(progEmb, "uTime"), st.timeAcc);
+        glBindVertexArray(vaoEmb);
+        glDrawArrays(GL_POINTS, 0, static_cast<GLsizei>(embers.size()));
 
         glfwSwapBuffers(window);
         glfwPollEvents();

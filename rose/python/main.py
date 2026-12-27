@@ -1,4 +1,4 @@
-"""ModernGL + GLFW real-time 3D Rose renderer."""
+"""ModernGL + GLFW real-time 3D blooming Rose with floating embers."""
 
 from pathlib import Path
 import sys
@@ -6,7 +6,7 @@ import glfw
 import moderngl
 import numpy as np
 
-from src.geometry import build_rose_mesh, look_at, perspective
+from src.geometry import build_embers, build_rose_mesh, look_at, perspective
 
 
 def main() -> int:
@@ -25,17 +25,23 @@ def main() -> int:
     glfw.make_context_current(window)
     glfw.swap_interval(1)
     ctx = moderngl.create_context()
-    ctx.enable(moderngl.DEPTH_TEST)
+    ctx.enable(moderngl.DEPTH_TEST | moderngl.BLEND | moderngl.PROGRAM_POINT_SIZE)
 
     sdir = Path(__file__).resolve().parent / "shaders"
     prog = ctx.program(
         vertex_shader=(sdir / "rose.vert").read_text(encoding="utf-8"),
         fragment_shader=(sdir / "rose.frag").read_text(encoding="utf-8"),
     )
+    prog_emb = ctx.program(
+        vertex_shader=(sdir / "ember.vert").read_text(encoding="utf-8"),
+        fragment_shader=(sdir / "ember.frag").read_text(encoding="utf-8"),
+    )
     rv, ri = build_rose_mesh()
-    vao = ctx.vertex_array(prog, [(ctx.buffer(rv.tobytes()), "3f 3f 3f", "aPos", "aNormal", "aColor")], ctx.buffer(ri.tobytes()))
+    vao = ctx.vertex_array(prog, [(ctx.buffer(rv.tobytes()), "3f 3f 3f 1f", "aPos", "aNormal", "aColor", "aBloomDelay")], ctx.buffer(ri.tobytes()))
+    emb = build_embers()
+    vao_emb = ctx.vertex_array(prog_emb, [(ctx.buffer(emb.tobytes()), "3f 1f", "aPos", "aPhase")])
 
-    state = {"yaw": 35.0, "pitch": 22.0, "dist": 3.4, "speed": 1.0, "time": 0.0, "paused": False, "drag": False, "lx": 0.0, "ly": 0.0}
+    state = {"yaw": 35.0, "pitch": 24.0, "dist": 3.1, "speed": 1.0, "time": 0.0, "paused": False, "drag": False, "lx": 0.0, "ly": 0.0}
 
     def on_key(_w, k, _s, act, _m):
         if act not in (glfw.PRESS, glfw.REPEAT):
@@ -85,11 +91,11 @@ def main() -> int:
 
         fb_w, fb_h = glfw.get_framebuffer_size(window)
         ctx.viewport = (0, 0, fb_w, fb_h)
-        ctx.clear(0.031, 0.035, 0.051, 1.0)
+        ctx.clear(0.035, 0.020, 0.030, 1.0)
 
-        az = np.radians(state["yaw"] + state["time"] * 10.0)
+        az = np.radians(state["yaw"] + state["time"] * 12.0)
         el = np.radians(state["pitch"])
-        target = np.array([0.0, 0.0, 0.05], dtype=np.float64)
+        target = np.array([0.0, 0.0, 0.12], dtype=np.float64)
         eye = target + np.array([
             state["dist"] * np.cos(el) * np.cos(az),
             state["dist"] * np.cos(el) * np.sin(az),
@@ -98,10 +104,19 @@ def main() -> int:
         view = look_at(eye, target, np.array([0.0, 0.0, 1.0]))
         proj = perspective(42.0, fb_w / max(fb_h, 1), 0.1, 30.0)
 
+        ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
         prog["uView"].write(view.T.tobytes())
         prog["uProj"].write(proj.T.tobytes())
         prog["uCameraPos"].write(eye.astype(np.float32).tobytes())
+        prog["uBloom"].value = float(np.clip(state["time"] / 5.5, 0.0, 1.0))
+        prog["uTime"].value = state["time"]
         vao.render()
+
+        ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE
+        prog_emb["uView"].write(view.T.tobytes())
+        prog_emb["uProj"].write(proj.T.tobytes())
+        prog_emb["uTime"].value = state["time"]
+        vao_emb.render(moderngl.POINTS)
 
         glfw.swap_buffers(window)
         glfw.poll_events()
