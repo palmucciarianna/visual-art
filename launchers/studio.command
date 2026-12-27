@@ -7,6 +7,10 @@ SRC="${SCRIPT_DIR}/VisualArtStudio.swift"
 BIN_DIR="${HOME}/.cache/cpp-builds"
 BIN="${BIN_DIR}/VisualArtStudio"
 
+if ! command -v swiftc >/dev/null 2>&1; then
+  exec "${SCRIPT_DIR}/menu.command"
+fi
+
 mkdir -p "${BIN_DIR}"
 if [ ! -x "${BIN}" ] || [ "${SRC}" -nt "${BIN}" ]; then
   swiftc -module-cache-path /tmp/swift-module-cache -parse-as-library -O "${SRC}" -o "${BIN}"
