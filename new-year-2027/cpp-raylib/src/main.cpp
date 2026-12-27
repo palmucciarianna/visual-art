@@ -137,6 +137,29 @@ int main() {
             pts.push_back({{cranePos[ci].x + u * 0.07f, cranePos[ci].y + std::abs(u) * 0.03f}, {0.94f, 0.96f, 1.00f}, 3.0f, 4.0f, ci * 1.5f});
         }
     }
+    // 7. Luminous particle-stippled "2027"
+    const char* g2[7] = {"11111","00001","00001","11111","10000","10000","11111"};
+    const char* g0[7] = {"11111","10001","10001","10001","10001","10001","11111"};
+    const char* g7[7] = {"11111","00001","00010","00100","01000","01000","01000"};
+    const char** digits[4] = {g2, g0, g2, g7};
+    const float charW = 0.14f, charH = 0.24f, gap = 0.05f;
+    const float startX = -(4 * charW + 3 * gap) * 0.5f - 0.08f, baseY = 0.28f;
+    std::normal_distribution<float> n008(0.0f, 0.008f);
+    for (int di = 0; di < 4; ++di) {
+        const float gx0 = startX + di * (charW + gap);
+        for (int r = 0; r < 7; ++r) {
+            for (int c = 0; c < 5; ++c) {
+                if (digits[di][r][c] == '1') {
+                    const float cx = gx0 + (c / 4.0f) * charW;
+                    const float cy = baseY + ((6 - r) / 6.0f) * charH;
+                    for (int k = 0; k < 14; ++k) {
+                        const float gm = u01(st.rng);
+                        pts.push_back({{cx + n008(st.rng), cy + n008(st.rng)}, {1.0f, 0.92f + 0.08f * gm, 0.65f + 0.35f * gm}, 3.2f + 2.0f * u01(st.rng), 5.0f, uAng(st.rng)});
+                    }
+                }
+            }
+        }
+    }
 
     auto setupVao = [](unsigned int& vao, unsigned int& vbo, const void* data, std::size_t bytes, GLenum usage) {
         glGenVertexArrays(1, &vao); glGenBuffers(1, &vbo);

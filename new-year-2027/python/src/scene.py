@@ -91,4 +91,30 @@ def build_newyear_stippled_scene(seed: int = 2027) -> Float32:
             wy = cy + abs(u) * 0.03
             add_pt(wx, wy, (0.94, 0.96, 1.00), 3.0, 4.0, float(c_idx * 1.5))
 
+    # 7. Luminous particle-stippled "2027" centerpiece
+    glyphs = {
+        "2": ["11111", "00001", "00001", "11111", "10000", "10000", "11111"],
+        "0": ["11111", "10001", "10001", "10001", "10001", "10001", "11111"],
+        "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+    }
+    text = "2027"
+    char_w, char_h, gap = 0.14, 0.24, 0.05
+    total_w = len(text) * char_w + (len(text) - 1) * gap
+    start_x = -total_w * 0.5 - 0.08
+    base_y = 0.28
+    for ci, ch in enumerate(text):
+        gx0 = start_x + ci * (char_w + gap)
+        mat = glyphs[ch]
+        for row in range(7):
+            for col in range(5):
+                if mat[row][col] == "1":
+                    cx = gx0 + (col / 4.0) * char_w
+                    cy = base_y + ((6 - row) / 6.0) * char_h
+                    for _ in range(14):
+                        px = cx + float(rng.normal(0.0, 0.008))
+                        py = cy + float(rng.normal(0.0, 0.008))
+                        gold_mix = float(rng.uniform(0.0, 1.0))
+                        c_txt = (1.0, 0.92 + 0.08 * gold_mix, 0.65 + 0.35 * gold_mix)
+                        add_pt(px, py, c_txt, float(rng.uniform(3.2, 5.2)), 5.0, float(rng.uniform(0.0, 6.28)))
+
     return np.asarray(pts, dtype=np.float32)
