@@ -1,4 +1,4 @@
-"""ModernGL + GLFW real-time renderer for Ice Flower."""
+"""ModernGL + GLFW real-time renderer for Ice Flower (lotus, reflection, aurora, cabin, snow)."""
 
 from pathlib import Path
 import shutil
@@ -10,9 +10,10 @@ import numpy as np
 
 from src.config import AppConfig
 from src.geometry import (
-    build_crystal_petals,
-    build_ice_core_and_stars,
-    build_ice_cracks,
+    build_aurora_ribbons,
+    build_ice_cracks_and_snow,
+    build_layered_ice_lotus,
+    build_mountains_and_cabin,
     look_at,
     perspective,
 )
@@ -25,10 +26,11 @@ class IceFlowerRenderer:
         self.paused = False
         self.speed = 1.0
         self.time_acc = 0.0
-        self.yaw = -35.0
-        self.pitch = 58.0
-        self.distance = 3.8
+        self.yaw = -90.0
+        self.pitch = 16.0
+        self.distance = 4.6
         self.dragging = False
+        self.user_orbited = False
         self.last_mouse = (0.0, 0.0)
 
     def _prog(self, ctx: moderngl.Context, v: str, f: str) -> moderngl.Program:
@@ -51,113 +53,115 @@ class IceFlowerRenderer:
         window = glfw.create_window(self.cfg.width, self.cfg.height, "Ice Flower — ModernGL", None, None)
         if not window:
             glfw.terminate()
-            raise RuntimeError("Failed to create OpenGL 4.1 window.")
-
+            return 1
         glfw.make_context_current(window)
         glfw.swap_interval(1)
         ctx = moderngl.create_context()
         ctx.enable(moderngl.DEPTH_TEST | moderngl.BLEND | moderngl.PROGRAM_POINT_SIZE)
-        ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
 
         prog_crys = self._prog(ctx, "crystal.vert", "crystal.frag")
+        prog_aur = self._prog(ctx, "aurora.vert", "aurora.frag")
         prog_simp = self._prog(ctx, "simple.vert", "simple.frag")
 
         rng = np.random.default_rng(self.cfg.seed)
-        pv, pi = build_crystal_petals(self.cfg.petal_count)
-        vao_petals = ctx.vertex_array(
+        lv, li = build_layered_ice_lotus()
+        vao_lotus = ctx.vertex_array(
             prog_crys,
-            [(ctx.buffer(pv.tobytes()), "3f 3f 3f 1f", "aPos", "aNormal", "aColor", "aRadial")],
-            ctx.buffer(pi.tobytes()),
+            [(ctx.buffer(lv.tobytes()), "3f 3f 3f 2f 1f", "aPos", "aNormal", "aColor", "aUV", "aDelay")],
+            ctx.buffer(li.tobytes()),
         )
 
-        cv, ci, stars = build_ice_core_and_stars(self.cfg.star_count, rng)
-        vao_core = ctx.vertex_array(
-            prog_crys,
-            [(ctx.buffer(cv.tobytes()), "3f 3f 3f 1f", "aPos", "aNormal", "aColor", "aRadial")],
-            ctx.buffer(ci.tobytes()),
+        av, ai = build_aurora_ribbons()
+        vao_aur = ctx.vertex_array(
+            prog_aur,
+            [(ctx.buffer(av.tobytes()), "3f 3f 2f", "aPos", "aColor", "aUV")],
+            ctx.buffer(ai.tobytes()),
         )
-        vao_stars = ctx.vertex_array(prog_simp, [(ctx.buffer(stars.tobytes()), "3f 3f", "aPos", "aColor")])
-        cracks = build_ice_cracks(self.cfg.crack_count, rng)
+
+        mv, mi = build_mountains_and_cabin()
+        vao_mtn = ctx.vertex_array(prog_simp, [(ctx.buffer(mv.tobytes()), "3f 3f", "aPos", "aColor")], ctx.buffer(mi.tobytes()))
+
+        cracks, snow = build_ice_cracks_and_snow(rng)
         vao_cracks = ctx.vertex_array(prog_simp, [(ctx.buffer(cracks.tobytes()), "3f 3f", "aPos", "aColor")])
+        vao_snow = ctx.vertex_array(prog_simp, [(ctx.buffer(snow.tobytes()), "3f 3f", "aPos", "aColor")])
 
         def draw_frame(sim_t: float, fb_w: int, fb_h: int) -> None:
             ctx.viewport = (0, 0, fb_w, fb_h)
-            ctx.clear(0.027, 0.075, 0.129, 1.0)  # #071321
+            ctx.clear(0.025, 0.068, 0.118, 1.0)
 
-            az = np.radians(self.yaw + sim_t * 6.0)
-            el = np.radians(np.clip(self.pitch, 10.0, 88.0))
-            target = np.array([0.0, 0.0, 0.05], dtype=np.float64)
+            # Cinematic camera pull-back from overhead crystal bloom -> lake + aurora vista
+            cam_prog = float(np.clip(sim_t / 6.5, 0.0, 1.0))
+            cam_prog = cam_prog * cam_prog * (3.0 - 2.0 * cam_prog)
+            auto_pitch = 62.0 * (1.0 - cam_prog) + 14.0 * cam_prog
+            auto_dist = 2.9 * (1.0 - cam_prog) + 4.8 * cam_prog
+
+            az = np.radians(self.yaw + np.sin(sim_t * 0.2) * 8.0)
+            el = np.radians(self.pitch if self.user_orbited else auto_pitch)
+            dist = self.distance if self.user_orbited else auto_dist
+            target = np.array([0.0, 0.4 * cam_prog, 0.25], dtype=np.float64)
             eye = target + np.array([
-                self.distance * np.cos(el) * np.cos(az),
-                self.distance * np.cos(el) * np.sin(az),
-                self.distance * np.sin(el),
+                dist * np.cos(el) * np.cos(az),
+                dist * np.cos(el) * np.sin(az),
+                dist * np.sin(el),
             ])
             view = look_at(eye, target, np.array([0.0, 0.0, 1.0]))
-            proj = perspective(45.0, fb_w / max(fb_h, 1), 0.1, 40.0)
+            proj = perspective(45.0, fb_w / max(fb_h, 1), 0.1, 60.0)
 
+            ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
             prog_simp["uView"].write(view.T.tobytes())
             prog_simp["uProj"].write(proj.T.tobytes())
-            prog_simp["uPointSize"].value = 3.5
-            prog_simp["uAlpha"].value = 0.28
+            prog_simp["uPointSize"].value = 3.2
+            prog_simp["uAlpha"].value = 0.95
+            vao_mtn.render()
+            prog_simp["uAlpha"].value = 0.32
             vao_cracks.render(moderngl.LINES)
-            prog_simp["uAlpha"].value = 0.65
-            vao_stars.render(moderngl.POINTS)
+            prog_simp["uAlpha"].value = 0.72
+            vao_snow.render(moderngl.POINTS)
 
-            grow = float(np.clip((sim_t % self.cfg.duration) / (self.cfg.duration * 0.45), 0.0, 1.0))
-            pulse = float(1.0 + 0.04 * np.sin(sim_t * 3.0))
+            # Aurora curtains (additive)
+            ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE
+            ctx.disable(moderngl.DEPTH_TEST)
+            prog_aur["uView"].write(view.T.tobytes())
+            prog_aur["uProj"].write(proj.T.tobytes())
+            prog_aur["uTime"].value = sim_t
+            vao_aur.render()
+            ctx.enable(moderngl.DEPTH_TEST)
 
+            # Crystal lotus + mirror reflection below lake
+            bloom = float(np.clip(sim_t / 4.2, 0.0, 1.0))
             prog_crys["uView"].write(view.T.tobytes())
             prog_crys["uProj"].write(proj.T.tobytes())
             prog_crys["uCameraPos"].write(eye.astype(np.float32).tobytes())
-            prog_crys["uGrow"].value = grow
-            prog_crys["uPulse"].value = pulse
-            prog_crys["uIsCore"].value = 0.0
-            vao_petals.render()
-            prog_crys["uIsCore"].value = 1.0
-            vao_core.render()
+            prog_crys["uTime"].value = sim_t
+            prog_crys["uBloom"].value = bloom
 
-        if self.cfg.export_mp4:
-            if not shutil.which("ffmpeg"):
-                glfw.terminate()
-                raise RuntimeError("ffmpeg not found.")
-            self.cfg.output_dir.mkdir(parents=True, exist_ok=True)
-            out_path = self.cfg.output_dir / "ice_flower_py.mp4"
-            fb_w, fb_h = glfw.get_framebuffer_size(window)
-            cmd = [
-                "ffmpeg", "-y", "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
-                "-s", f"{fb_w}x{fb_h}", "-r", str(self.cfg.fps), "-i", "-",
-                "-vf", "vflip", "-an", "-vcodec", "libx264", "-pix_fmt", "yuv420p", "-b:v", "4500k",
-                str(out_path),
-            ]
-            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-            total = int(self.cfg.fps * self.cfg.duration)
-            for f in range(total):
-                draw_frame(f / self.cfg.fps, fb_w, fb_h)
-                if proc.stdin:
-                    proc.stdin.write(ctx.screen.read(components=3))
-            if proc.stdin:
-                proc.stdin.close()
-            proc.wait()
-            glfw.terminate()
-            return 0
+            ctx.depth_mask = False
+            prog_crys["uReflect"].value = 1.0
+            vao_lotus.render()
+            prog_crys["uReflect"].value = 0.0
+            vao_lotus.render()
+            ctx.depth_mask = True
 
-        def on_key(_w, key, _sc, action, _mods):
-            if action not in (glfw.PRESS, glfw.REPEAT):
+        def on_key(_w, key, _sc, act, _m):
+            if act not in (glfw.PRESS, glfw.REPEAT):
                 return
             if key == glfw.KEY_ESCAPE:
                 glfw.set_window_should_close(window, True)
-            elif key == glfw.KEY_SPACE and action == glfw.PRESS:
+            elif key == glfw.KEY_SPACE and act == glfw.PRESS:
                 self.paused = not self.paused
-            elif key == glfw.KEY_R and action == glfw.PRESS:
+            elif key == glfw.KEY_R and act == glfw.PRESS:
                 self.time_acc = 0.0
+                self.user_orbited = False
             elif key in (glfw.KEY_UP, glfw.KEY_RIGHT):
                 self.speed = min(4.0, self.speed + 0.2)
             elif key in (glfw.KEY_DOWN, glfw.KEY_LEFT):
                 self.speed = max(0.1, self.speed - 0.2)
             elif key in (glfw.KEY_EQUAL, glfw.KEY_KP_ADD, glfw.KEY_W):
-                self.distance = float(np.clip(self.distance - 0.4, 1.5, 12.0))
+                self.user_orbited = True
+                self.distance = float(np.clip(self.distance - 0.4, 1.5, 14.0))
             elif key in (glfw.KEY_MINUS, glfw.KEY_KP_SUBTRACT, glfw.KEY_S):
-                self.distance = float(np.clip(self.distance + 0.4, 1.5, 12.0))
+                self.user_orbited = True
+                self.distance = float(np.clip(self.distance + 0.4, 1.5, 14.0))
 
         def on_mouse(_w, btn, act, _m):
             if btn == glfw.MOUSE_BUTTON_LEFT:
@@ -167,13 +171,15 @@ class IceFlowerRenderer:
         def on_cursor(_w, x, y):
             if not self.dragging:
                 return
+            self.user_orbited = True
             dx, dy = x - self.last_mouse[0], y - self.last_mouse[1]
             self.last_mouse = (x, y)
             self.yaw -= dx * 0.35
-            self.pitch = float(np.clip(self.pitch + dy * 0.35, 10.0, 88.0))
+            self.pitch = float(np.clip(self.pitch + dy * 0.35, 5.0, 86.0))
 
         def on_scroll(_w, _xo, yo):
-            self.distance = float(np.clip(self.distance - yo * 0.5, 1.5, 12.0))
+            self.user_orbited = True
+            self.distance = float(np.clip(self.distance - yo * 0.6, 1.5, 14.0))
 
         glfw.set_key_callback(window, on_key)
         glfw.set_mouse_button_callback(window, on_mouse)
