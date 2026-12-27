@@ -8,4 +8,4 @@ if ! command -v uv >/dev/null 2>&1; then
 fi
 mkdir -p "${UV_PROJECT_ENVIRONMENT}"
 cd "${SCRIPT_DIR}"
-uv sync --python 3.13 --extra dev
+uv sync --extra dev

@@ -1,21 +1,9 @@
-import random
-import pygame
-from src.config import LandscapeConfig
-from src.scene import Fireworks, Mountains, PineTrees, Sky
+import numpy as np
+from src.scene import build_newyear_stippled_scene
 
 
-def test_newyear_scene_components() -> None:
-    pygame.init()
-    cfg = LandscapeConfig()
-    rng = random.Random(cfg.seed)
-    sky = Sky(cfg, rng)
-    mountains = Mountains(cfg)
-    trees = PineTrees(cfg, rng)
-    fw = Fireworks(cfg, rng)
-    fw.spawn_burst()
-    fw.update(0.1)
-    assert len(sky.stars) == cfg.star_count
-    assert len(mountains.far_ridge) > 0
-    assert len(trees.trees) == cfg.tree_count
-    assert len(fw.sparks) > 0
-    pygame.quit()
+def test_newyear_stippled_scene() -> None:
+    pts = build_newyear_stippled_scene()
+    assert pts.ndim == 2 and pts.shape[1] == 8
+    assert np.all(np.isfinite(pts))
+    assert len(pts) > 10000

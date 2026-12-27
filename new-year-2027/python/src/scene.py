@@ -1,199 +1,94 @@
-"""Modular scene components for New Year 2027 (Sky, Mountains, Trees, Lake, Fireworks, Title)."""
+"""Stippled New Year 2027 landscape: stars, full moon, 3-layer snowy mountains, Hanok, pine, cranes, lake."""
 
-from dataclasses import dataclass
-import math
-import random
-import pygame
+import numpy as np
+from numpy.typing import NDArray
 
-from src.config import LandscapeConfig
+Float32 = NDArray[np.float32]
 
 
-@dataclass
-class Star:
-    x: float
-    y: float
-    size: float
-    phase: float
-    speed: float
+def build_newyear_stippled_scene(seed: int = 2027) -> Float32:
+    """Return (N, 8) float32: pos2, col3, size1, kind1, phase1."""
+    rng = np.random.default_rng(seed)
+    pts: list[list[float]] = []
 
+    def add_pt(x: float, y: float, col: tuple[float, float, float], sz: float, kind: float, ph: float) -> None:
+        pts.append([x, y, col[0], col[1], col[2], sz, kind, ph])
 
-class Sky:
-    """Gradient night sky with twinkling stars."""
+    # 1. Night sky stars (420+)
+    for _ in range(440):
+        add_pt(
+            float(rng.uniform(-1.0, 1.0)),
+            float(rng.uniform(-0.18, 0.98)),
+            (0.84, 0.88, 1.00),
+            float(rng.uniform(1.8, 4.2)),
+            1.0,
+            float(rng.uniform(0.0, 2.0 * np.pi)),
+        )
 
-    def __init__(self, cfg: LandscapeConfig, rng: random.Random) -> None:
-        self.cfg = cfg
-        self.stars = [
-            Star(
-                x=rng.uniform(0, cfg.width),
-                y=rng.uniform(0, cfg.lake_y - 20),
-                size=rng.uniform(0.8, 2.6),
-                phase=rng.uniform(0.0, math.tau),
-                speed=rng.uniform(1.5, 4.0),
-            )
-            for _ in range(cfg.star_count)
-        ]
-        self._bg = pygame.Surface((cfg.width, cfg.lake_y))
-        for y in range(cfg.lake_y):
-            t = y / max(cfg.lake_y - 1, 1)
-            r = int(cfg.sky_top[0] * (1 - t) + cfg.sky_bottom[0] * t)
-            g = int(cfg.sky_top[1] * (1 - t) + cfg.sky_bottom[1] * t)
-            b = int(cfg.sky_top[2] * (1 - t) + cfg.sky_bottom[2] * t)
-            pygame.draw.line(self._bg, (r, g, b), (0, y), (cfg.width, y))
+    # 2. Stippled Full Moon (upper right)
+    mx, my, mr = 0.62, 0.66, 0.14
+    for _ in range(750):
+        r = mr * np.sqrt(rng.uniform(0.0, 1.0))
+        a = rng.uniform(0.0, 2.0 * np.pi)
+        crater = 0.82 + 0.18 * np.sin(r * 40.0) * np.cos(a * 3.0)
+        add_pt(mx + r * np.cos(a) * 0.65, my + r * np.sin(a), (0.98 * crater, 0.97 * crater, 0.92 * crater), 3.4, 1.0, float(a))
 
-    def draw(self, surface: pygame.Surface, time_sec: float) -> None:
-        surface.blit(self._bg, (0, 0))
-        for s in self.stars:
-            b = int(145 + 110 * (0.5 + 0.5 * math.sin(time_sec * s.speed + s.phase)))
-            pygame.draw.circle(surface, (b, b, 255), (int(s.x), int(s.y)), max(1, int(s.size)))
-
-
-class Mountains:
-    """Layered procedural snow-capped mountain ranges."""
-
-    def __init__(self, cfg: LandscapeConfig) -> None:
-        self.cfg = cfg
-        self.far_ridge = [(0, 440), (160, 240), (340, 390), (540, 195), (760, 385), (980, 235), (1200, 430)]
-        self.mid_ridge = [(0, 460), (240, 315), (490, 445), (740, 290), (990, 450), (1200, 340)]
-
-    def draw(self, surface: pygame.Surface) -> None:
-        w, ly = self.cfg.width, self.cfg.lake_y
-        pygame.draw.polygon(surface, (42, 52, 108), self.far_ridge + [(w, ly), (0, ly)])
-        # Snow caps on far peaks
-        for idx in (1, 3, 5):
-            px, py = self.far_ridge[idx]
-            cap = [(px, py), (px - 36, py + 48), (px, py + 36), (px + 36, py + 48)]
-            pygame.draw.polygon(surface, (215, 226, 252), cap)
-
-        pygame.draw.polygon(surface, (26, 40, 86), self.mid_ridge + [(w, ly), (0, ly)])
-        for idx in (1, 3):
-            px, py = self.mid_ridge[idx]
-            cap = [(px, py), (px - 28, py + 38), (px, py + 28), (px + 28, py + 38)]
-            pygame.draw.polygon(surface, (185, 204, 240), cap)
-
-
-class PineTrees:
-    """Shoreline pine silhouettes."""
-
-    def __init__(self, cfg: LandscapeConfig, rng: random.Random) -> None:
-        self.trees = [
-            (rng.randint(15, cfg.width - 15), cfg.lake_y + rng.randint(-4, 6), rng.randint(24, 54))
-            for _ in range(cfg.tree_count)
-        ]
-
-    def draw(self, surface: pygame.Surface) -> None:
-        for x, base_y, h in self.trees:
-            for tier in range(3):
-                ty = base_y - tier * (h * 0.25)
-                tw = (h * 0.42) * (1.0 - tier * 0.24)
-                th = h * 0.42
-                pts = [(x, ty - th), (x - tw, ty), (x + tw, ty)]
-                pygame.draw.polygon(surface, (12, 34, 48), pts)
-
-
-class Lake:
-    """Reflective foreground lake with animated ripples."""
-
-    def __init__(self, cfg: LandscapeConfig, rng: random.Random) -> None:
-        self.cfg = cfg
-        self.ripples = [
-            (rng.uniform(0, cfg.width), rng.uniform(cfg.lake_y + 8, cfg.height - 6), rng.uniform(12, 46), rng.uniform(0, math.tau))
-            for _ in range(110)
-        ]
-
-    def draw(self, surface: pygame.Surface, time_sec: float) -> None:
-        ly = self.cfg.lake_y
-        lake_h = self.cfg.height - ly
-        # Mirror upper scene vertically into the lake
-        upper = surface.subsurface((0, max(0, ly - lake_h), self.cfg.width, lake_h))
-        reflected = pygame.transform.flip(upper, False, True)
-        reflected.set_alpha(95)
-        pygame.draw.rect(surface, (10, 28, 72), (0, ly, self.cfg.width, lake_h))
-        surface.blit(reflected, (0, ly))
-
-        for rx, ry, length, phase in self.ripples:
-            dx = math.sin(time_sec * 2.2 + phase) * 8.0
-            alpha_col = (75, 125, 195)
-            pygame.draw.line(surface, alpha_col, (int(rx + dx), int(ry)), (int(rx + dx + length), int(ry)), 1)
-
-
-@dataclass
-class Spark:
-    x: float
-    y: float
-    vx: float
-    vy: float
-    color: tuple[int, int, int]
-    life: float
-
-
-class Fireworks:
-    """Procedural multi-color firework bursts."""
-
-    PALETTE = [
-        (255, 209, 102),
-        (255, 93, 115),
-        (155, 246, 255),
-        (205, 180, 219),
-        (184, 242, 139),
+    # 3. 3-layer stippled mountain ridges with snow peaks + lake reflections
+    lake_y = -0.22
+    layers = [
+        (0.28, 0.24, 0.0, (0.34, 0.38, 0.68), (0.86, 0.90, 1.00)),
+        (0.16, 0.19, 1.7, (0.24, 0.30, 0.56), (0.76, 0.82, 0.96)),
+        (0.04, 0.14, 3.4, (0.16, 0.22, 0.44), (0.62, 0.72, 0.88)),
     ]
+    for base, amp, ph, col_dark, col_snow in layers:
+        for _ in range(4200):
+            x = float(rng.uniform(-1.0, 1.0))
+            ridge = max(lake_y + 0.02, lake_y + base + amp * np.sin(x * 3.1 + ph) + 0.08 * np.sin(x * 7.2 + ph))
+            y = float(rng.uniform(lake_y, ridge))
+            h_frac = (y - lake_y) / max(ridge - lake_y, 1e-4)
+            is_snow = h_frac > 0.74
+            c = col_snow if is_snow else col_dark
+            add_pt(x, y, c, float(rng.uniform(2.2, 3.8)), 0.0, 0.0)
+            # Mirrored reflection in the lake
+            ry = lake_y - (y - lake_y) * 0.82
+            if ry > -0.98:
+                add_pt(x, ry, (c[0] * 0.65, c[1] * 0.72, c[2] * 0.85), 2.8, 2.0, float(x * 10.0))
 
-    def __init__(self, cfg: LandscapeConfig, rng: random.Random) -> None:
-        self.cfg = cfg
-        self.rng = rng
-        self.sparks: list[Spark] = []
-        self.timer = 0.0
-        self.idx = 0
+    # 4. Traditional Hanok pavilion on the right shore
+    hx, hy = 0.28, lake_y + 0.02
+    for _ in range(900):
+        px = float(rng.uniform(hx - 0.26, hx + 0.26))
+        py = float(rng.uniform(hy, hy + 0.13))
+        in_win = (abs(px - hx) < 0.15) and (py < hy + 0.08)
+        col = (1.00, 0.78, 0.38) if in_win else (0.16, 0.22, 0.30)
+        add_pt(px, py, col, 3.2, 0.0, 0.0)
+        add_pt(px, lake_y - (py - lake_y) * 0.85, (col[0] * 0.6, col[1] * 0.6, col[2] * 0.6), 2.8, 2.0, px * 8.0)
+    # Curved Dancheong roof
+    for _ in range(700):
+        u = float(rng.uniform(-1.0, 1.0))
+        px = hx + u * 0.34
+        roof_y = hy + 0.13 + 0.09 * (1.0 - abs(u)) + 0.03 * (u**2)
+        py = float(rng.uniform(hy + 0.12, roof_y))
+        col = (0.78, 0.22, 0.24) if py < hy + 0.145 else (0.14, 0.36, 0.38)
+        add_pt(px, py, col, 3.4, 0.0, 0.0)
 
-    def spawn_burst(self) -> None:
-        cx = self.rng.uniform(140, self.cfg.width - 140)
-        cy = self.rng.uniform(80, self.cfg.lake_y - 140)
-        col = self.PALETTE[self.idx % len(self.PALETTE)]
-        self.idx += 1
-        for _ in range(self.rng.randint(70, 120)):
-            a = self.rng.uniform(0, math.tau)
-            sp = self.rng.uniform(60, 230)
-            self.sparks.append(Spark(cx, cy, math.cos(a) * sp, math.sin(a) * sp, col, 1.0))
+    # 5. Wind-swaying Red Pine on the left shore
+    for _ in range(850):
+        u = float(rng.uniform(0.0, 1.0))
+        tx = -0.68 + 0.14 * np.sin(u * 3.0) + rng.normal(0.0, 0.02)
+        ty = lake_y + u * 0.34
+        add_pt(float(tx), float(ty), (0.38, 0.22, 0.16), 3.2, 3.0, float(u * 3.0))
+        if u > 0.45:
+            cx = tx + rng.normal(0.0, 0.11)
+            cy = ty + rng.normal(0.0, 0.05)
+            add_pt(float(cx), float(cy), (0.12, 0.44, 0.26), 3.8, 3.0, float(cx * 4.0))
 
-    def update(self, dt: float) -> None:
-        self.timer += dt
-        if self.timer >= 0.85:
-            self.timer = 0.0
-            self.spawn_burst()
-        alive = []
-        for s in self.sparks:
-            s.x += s.vx * dt
-            s.y += s.vy * dt
-            s.vy += 120.0 * dt
-            s.vx *= 1.0 - 0.6 * dt
-            s.life -= 0.72 * dt
-            if s.life > 0 and s.y < self.cfg.lake_y:
-                alive.append(s)
-        self.sparks = alive
+    # 6. Flying cranes near the moon
+    for c_idx, (cx, cy) in enumerate(((0.18, 0.56), (0.32, 0.64))):
+        for k in range(18):
+            u = (k / 17.0) - 0.5
+            wx = cx + u * 0.07
+            wy = cy + abs(u) * 0.03
+            add_pt(wx, wy, (0.94, 0.96, 1.00), 3.0, 4.0, float(c_idx * 1.5))
 
-    def draw(self, surface: pygame.Surface) -> None:
-        for s in self.sparks:
-            r = max(1, int(3.2 * s.life))
-            c = tuple(int(ch * min(1.0, s.life * 1.1)) for ch in s.color)
-            pygame.draw.circle(surface, c, (int(s.x), int(s.y)), r)
-
-
-class Title2027:
-    """Gradually appearing luminous 2027 centerpiece."""
-
-    def __init__(self, cfg: LandscapeConfig) -> None:
-        self.cfg = cfg
-        self.font = pygame.font.SysFont("Arial", 104, bold=True)
-
-    def draw(self, surface: pygame.Surface, time_sec: float) -> None:
-        alpha = int(255 * min(1.0, max(0.0, (time_sec - 0.5) / 2.5)))
-        if alpha <= 2:
-            return
-        glow_surf = self.font.render("2027", True, (255, 224, 140))
-        glow_surf.set_alpha(int(alpha * 0.35))
-        text_surf = self.font.render("2027", True, (245, 248, 255))
-        text_surf.set_alpha(alpha)
-
-        tx = self.cfg.width // 2 - text_surf.get_width() // 2
-        ty = 180
-        surface.blit(glow_surf, (tx + 2, ty + 2))
-        surface.blit(text_surf, (tx, ty))
+    return np.asarray(pts, dtype=np.float32)

@@ -1,181 +1,211 @@
-#include "raylib.h"
+#include <glad/glad.h>
+#include <GLFW/glfw3.h>
+#include <glm/glm.hpp>
+
 #include <algorithm>
 #include <cmath>
+#include <fstream>
+#include <random>
+#include <sstream>
+#include <string>
 #include <vector>
 
 namespace {
 
-struct Star { Vector2 pos; float radius; float phase; float speed; };
-struct Tree { int x; int baseY; int height; };
-struct Ripple { float x; float y; float len; float phase; };
-struct Spark { Vector2 pos; Vector2 vel; Color col; float life; };
+constexpr float kPi = 3.14159265f;
+struct NyPoint { glm::vec2 pos; glm::vec3 col; float size; float kind; float phase; };
+struct Spark { glm::vec2 pos; glm::vec2 vel; glm::vec3 col; float life; };
 
-class LandscapeScene {
-public:
-    static constexpr int WIDTH = 1200;
-    static constexpr int HEIGHT = 700;
-    static constexpr int LAKE_Y = 460;
+unsigned int loadProgram(const std::string& vPath, const std::string& fPath) {
+    auto read = [](const std::string& p) { std::ifstream f(p); std::stringstream ss; ss << f.rdbuf(); return ss.str(); };
+    auto compile = [](unsigned int type, const std::string& src) {
+        unsigned int s = glCreateShader(type); const char* c = src.c_str();
+        glShaderSource(s, 1, &c, nullptr); glCompileShader(s); return s;
+    };
+    unsigned int vs = compile(GL_VERTEX_SHADER, read(vPath)), fs = compile(GL_FRAGMENT_SHADER, read(fPath));
+    unsigned int prog = glCreateProgram(); glAttachShader(prog, vs); glAttachShader(prog, fs); glLinkProgram(prog);
+    glDeleteShader(vs); glDeleteShader(fs); return prog;
+}
 
-    void init() {
-        stars.clear();
-        for (int i = 0; i < 320; ++i) {
-            stars.push_back({
-                {static_cast<float>(GetRandomValue(0, WIDTH)), static_cast<float>(GetRandomValue(0, LAKE_Y - 20))},
-                GetRandomValue(8, 25) / 10.0f,
-                GetRandomValue(0, 628) / 100.0f,
-                GetRandomValue(15, 40) / 10.0f
-            });
-        }
-        trees.clear();
-        for (int i = 0; i < 38; ++i) {
-            trees.push_back({GetRandomValue(15, WIDTH - 15), LAKE_Y + GetRandomValue(-4, 6), GetRandomValue(24, 54)});
-        }
-        ripples.clear();
-        for (int i = 0; i < 110; ++i) {
-            ripples.push_back({
-                static_cast<float>(GetRandomValue(0, WIDTH)),
-                static_cast<float>(GetRandomValue(LAKE_Y + 8, HEIGHT - 6)),
-                static_cast<float>(GetRandomValue(12, 46)),
-                GetRandomValue(0, 628) / 100.0f
-            });
-        }
-        sparks.clear();
-        spawnBurst();
-    }
+struct AppState {
+    std::mt19937 rng{2027};
+    std::vector<Spark> sparks;
+    float time = 0.0f, speed = 1.0f, burstTimer = 0.0f;
+    int burstIdx = 0;
+    bool paused = false;
 
     void spawnBurst() {
-        static const Color pal[5] = {
-            {255, 209, 102, 255}, {255, 93, 115, 255}, {155, 246, 255, 255},
-            {205, 180, 219, 255}, {184, 242, 139, 255}
-        };
-        const Vector2 c = {static_cast<float>(GetRandomValue(140, WIDTH - 140)), static_cast<float>(GetRandomValue(80, LAKE_Y - 140))};
-        const Color col = pal[burstIdx++ % 5];
-        const int n = GetRandomValue(75, 120);
-        for (int i = 0; i < n; ++i) {
-            const float a = GetRandomValue(0, 628) / 100.0f;
-            const float sp = static_cast<float>(GetRandomValue(60, 230));
+        static const glm::vec3 pal[4] = {{1.0f,0.82f,0.40f},{1.0f,0.36f,0.45f},{0.61f,0.96f,1.0f},{0.80f,0.71f,0.86f}};
+        std::uniform_real_distribution<float> xD(-0.75f, 0.75f), yD(0.15f, 0.75f), aD(0.0f, 2.0f * kPi), sD(0.15f, 0.55f);
+        const glm::vec2 c(xD(rng), yD(rng));
+        const glm::vec3 col = pal[burstIdx++ % 4];
+        for (int i = 0; i < 110; ++i) {
+            const float a = aD(rng), sp = sD(rng);
             sparks.push_back({c, {std::cos(a) * sp, std::sin(a) * sp}, col, 1.0f});
         }
     }
-
-    void update(float dt) {
-        simTime += dt;
-        burstTimer += dt;
-        if (burstTimer >= 0.85f) {
-            burstTimer = 0.0f;
-            spawnBurst();
-        }
-        for (auto& s : sparks) {
-            s.pos.x += s.vel.x * dt;
-            s.pos.y += s.vel.y * dt;
-            s.vel.y += 120.0f * dt;
-            s.vel.x *= (1.0f - 0.6f * dt);
-            s.life -= 0.72f * dt;
-        }
-        sparks.erase(std::remove_if(sparks.begin(), sparks.end(), [](const Spark& s) {
-            return s.life <= 0.0f || s.pos.y >= LAKE_Y;
-        }), sparks.end());
-    }
-
-    void draw() const {
-        DrawRectangleGradientV(0, 0, WIDTH, LAKE_Y, {10, 8, 36, 255}, {28, 22, 74, 255});
-
-        for (const auto& s : stars) {
-            const unsigned char b = static_cast<unsigned char>(145 + 110 * (0.5f + 0.5f * std::sin(simTime * s.speed + s.phase)));
-            DrawCircleV(s.pos, s.radius, {b, b, 255, 255});
-        }
-
-        for (const auto& s : sparks) {
-            Color c = s.col;
-            c.a = static_cast<unsigned char>(std::clamp(s.life, 0.0f, 1.0f) * 255);
-            DrawCircleV(s.pos, std::max(1.0f, 3.2f * s.life), c);
-        }
-
-        // Far snow-capped mountains
-        DrawTriangle({0, 440}, {340, 390}, {160, 240}, {42, 52, 108, 255});
-        DrawTriangle({340, 390}, {760, 385}, {540, 195}, {52, 62, 122, 255});
-        DrawTriangle({760, 385}, {1200, 430}, {980, 235}, {42, 52, 108, 255});
-        DrawRectangle(0, 385, WIDTH, LAKE_Y - 385, {42, 52, 108, 255});
-
-        // Snow caps
-        DrawTriangle({160, 240}, {124, 288}, {196, 288}, {215, 226, 252, 255});
-        DrawTriangle({540, 195}, {500, 245}, {580, 245}, {225, 234, 255, 255});
-        DrawTriangle({980, 235}, {944, 283}, {1016, 283}, {215, 226, 252, 255});
-
-        // Mid mountains
-        DrawTriangle({0, 460}, {490, 445}, {240, 315}, {26, 40, 86, 255});
-        DrawTriangle({490, 445}, {990, 450}, {740, 290}, {30, 45, 96, 255});
-        DrawTriangle({990, 450}, {1200, 460}, {1200, 340}, {26, 40, 86, 255});
-
-        // Shoreline pines
-        for (const auto& t : trees) {
-            for (int tier = 0; tier < 3; ++tier) {
-                const float ty = static_cast<float>(t.baseY) - tier * (t.height * 0.25f);
-                const float tw = (t.height * 0.42f) * (1.0f - tier * 0.24f);
-                const float th = t.height * 0.42f;
-                DrawTriangle({static_cast<float>(t.x), ty - th}, {t.x - tw, ty}, {t.x + tw, ty}, {12, 34, 48, 255});
-            }
-        }
-
-        // Reflective lake + ripples
-        DrawRectangleGradientV(0, LAKE_Y, WIDTH, HEIGHT - LAKE_Y, {14, 34, 84, 255}, {7, 18, 48, 255});
-        // Inverted mountain reflections
-        DrawTriangle({160, 680}, {0, 480}, {340, 530}, {42, 52, 108, 70});
-        DrawTriangle({540, 700}, {340, 530}, {760, 535}, {52, 62, 122, 70});
-        DrawTriangle({980, 685}, {760, 535}, {1200, 490}, {42, 52, 108, 70});
-
-        for (const auto& r : ripples) {
-            const float dx = std::sin(simTime * 2.2f + r.phase) * 8.0f;
-            DrawLineEx({r.x + dx, r.y}, {r.x + dx + r.len, r.y}, 1.5f, {75, 125, 195, 130});
-        }
-
-        // Luminous 2027 title
-        const float alpha = std::clamp((simTime - 0.5f) / 2.5f, 0.0f, 1.0f);
-        if (alpha > 0.01f) {
-            const unsigned char a = static_cast<unsigned char>(alpha * 255);
-            const unsigned char ga = static_cast<unsigned char>(alpha * 90);
-            DrawText("2027", WIDTH / 2 - 122, 182, 104, {255, 224, 140, ga});
-            DrawText("2027", WIDTH / 2 - 125, 180, 104, {245, 248, 255, a});
-        }
-    }
-
-    float simTime = 0.0f;
-private:
-    std::vector<Star> stars;
-    std::vector<Tree> trees;
-    std::vector<Ripple> ripples;
-    std::vector<Spark> sparks;
-    float burstTimer = 0.0f;
-    int burstIdx = 0;
 };
 
 }  // namespace
 
 int main() {
-    SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
-    InitWindow(LandscapeScene::WIDTH, LandscapeScene::HEIGHT, "New Year 2027 — Raylib C++");
-    SetTargetFPS(60);
+    if (!glfwInit()) return 1;
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+#ifdef __APPLE__
+    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
+#endif
 
-    LandscapeScene scene;
-    scene.init();
-    bool paused = false;
-    float speed = 1.0f;
+    GLFWwindow* window = glfwCreateWindow(1200, 760, "New Year 2027 — OpenGL 4.1", nullptr, nullptr);
+    if (!window) { glfwTerminate(); return 1; }
+    glfwMakeContextCurrent(window);
+    glfwSwapInterval(1);
+    if (!gladLoadGLLoader(reinterpret_cast<GLADloadproc>(glfwGetProcAddress))) return 1;
 
-    while (!WindowShouldClose()) {
-        if (IsKeyPressed(KEY_SPACE)) paused = !paused;
-        if (IsKeyPressed(KEY_R)) { scene.init(); scene.simTime = 0.0f; }
-        if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_RIGHT)) speed = std::min(3.0f, speed + 0.02f);
-        if (IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_LEFT)) speed = std::max(0.2f, speed - 0.02f);
+    glEnable(GL_BLEND);
+    glEnable(GL_PROGRAM_POINT_SIZE);
 
-        if (!paused) scene.update(std::min(GetFrameTime(), 0.05f) * speed);
+    unsigned int prog = loadProgram("shaders/ny.vert", "shaders/ny.frag");
 
-        BeginDrawing();
-        ClearBackground({10, 8, 36, 255});
-        scene.draw();
-        DrawFPS(16, 14);
-        EndDrawing();
+    AppState st;
+    std::uniform_real_distribution<float> u01(0.0f, 1.0f), u11(-1.0f, 1.0f), uAng(0.0f, 2.0f * kPi);
+    std::normal_distribution<float> n02(0.0f, 0.02f), n11(0.0f, 0.11f), n05(0.0f, 0.05f);
+
+    std::vector<NyPoint> pts;
+    pts.reserve(28000);
+
+    // 1. Stars
+    for (int i = 0; i < 440; ++i) {
+        pts.push_back({{u11(st.rng), -0.18f + 1.16f * u01(st.rng)}, {0.84f, 0.88f, 1.00f}, 1.8f + 2.4f * u01(st.rng), 1.0f, uAng(st.rng)});
+    }
+    // 2. Full Moon
+    for (int i = 0; i < 750; ++i) {
+        const float r = 0.14f * std::sqrt(u01(st.rng)), a = uAng(st.rng);
+        const float cr = 0.82f + 0.18f * std::sin(r * 40.0f) * std::cos(a * 3.0f);
+        pts.push_back({{0.62f + r * std::cos(a) * 0.65f, 0.66f + r * std::sin(a)}, {0.98f * cr, 0.97f * cr, 0.92f * cr}, 3.4f, 1.0f, a});
+    }
+    // 3. 3-layer snowy mountains + lake reflections
+    const float lakeY = -0.22f;
+    const struct { float base, amp, ph; glm::vec3 cDark, cSnow; } layers[3] = {
+        {0.28f, 0.24f, 0.0f, {0.34f, 0.38f, 0.68f}, {0.86f, 0.90f, 1.00f}},
+        {0.16f, 0.19f, 1.7f, {0.24f, 0.30f, 0.56f}, {0.76f, 0.82f, 0.96f}},
+        {0.04f, 0.14f, 3.4f, {0.16f, 0.22f, 0.44f}, {0.62f, 0.72f, 0.88f}},
+    };
+    for (const auto& l : layers) {
+        for (int i = 0; i < 4200; ++i) {
+            const float x = u11(st.rng);
+            const float ridge = std::max(lakeY + 0.02f, lakeY + l.base + l.amp * std::sin(x * 3.1f + l.ph) + 0.08f * std::sin(x * 7.2f + l.ph));
+            const float y = lakeY + u01(st.rng) * (ridge - lakeY);
+            const float hf = (y - lakeY) / std::max(ridge - lakeY, 1e-4f);
+            const glm::vec3 c = (hf > 0.74f) ? l.cSnow : l.cDark;
+            pts.push_back({{x, y}, c, 2.2f + 1.6f * u01(st.rng), 0.0f, 0.0f});
+            const float ry = lakeY - (y - lakeY) * 0.82f;
+            if (ry > -0.98f) pts.push_back({{x, ry}, {c.r * 0.65f, c.g * 0.72f, c.b * 0.85f}, 2.8f, 2.0f, x * 10.0f});
+        }
+    }
+    // 4. Hanok pavilion
+    const float hx = 0.28f, hy = lakeY + 0.02f;
+    for (int i = 0; i < 900; ++i) {
+        const float px = hx - 0.26f + 0.52f * u01(st.rng), py = hy + 0.13f * u01(st.rng);
+        const bool inWin = (std::abs(px - hx) < 0.15f) && (py < hy + 0.08f);
+        const glm::vec3 col = inWin ? glm::vec3(1.00f, 0.78f, 0.38f) : glm::vec3(0.16f, 0.22f, 0.30f);
+        pts.push_back({{px, py}, col, 3.2f, 0.0f, 0.0f});
+        pts.push_back({{px, lakeY - (py - lakeY) * 0.85f}, col * 0.6f, 2.8f, 2.0f, px * 8.0f});
+    }
+    for (int i = 0; i < 700; ++i) {
+        const float u = u11(st.rng), px = hx + u * 0.34f;
+        const float ry = hy + 0.13f + 0.09f * (1.0f - std::abs(u)) + 0.03f * u * u;
+        const float py = hy + 0.12f + u01(st.rng) * (ry - (hy + 0.12f));
+        const glm::vec3 col = (py < hy + 0.145f) ? glm::vec3(0.78f, 0.22f, 0.24f) : glm::vec3(0.14f, 0.36f, 0.38f);
+        pts.push_back({{px, py}, col, 3.4f, 0.0f, 0.0f});
+    }
+    // 5. Red pine
+    for (int i = 0; i < 850; ++i) {
+        const float u = u01(st.rng), tx = -0.68f + 0.14f * std::sin(u * 3.0f) + n02(st.rng), ty = lakeY + u * 0.34f;
+        pts.push_back({{tx, ty}, {0.38f, 0.22f, 0.16f}, 3.2f, 3.0f, u * 3.0f});
+        if (u > 0.45f) {
+            const float cx = tx + n11(st.rng), cy = ty + n05(st.rng);
+            pts.push_back({{cx, cy}, {0.12f, 0.44f, 0.26f}, 3.8f, 3.0f, cx * 4.0f});
+        }
+    }
+    // 6. Cranes
+    const glm::vec2 cranePos[2] = {{0.18f, 0.56f}, {0.32f, 0.64f}};
+    for (int ci = 0; ci < 2; ++ci) {
+        for (int k = 0; k < 18; ++k) {
+            const float u = (static_cast<float>(k) / 17.0f) - 0.5f;
+            pts.push_back({{cranePos[ci].x + u * 0.07f, cranePos[ci].y + std::abs(u) * 0.03f}, {0.94f, 0.96f, 1.00f}, 3.0f, 4.0f, ci * 1.5f});
+        }
     }
 
-    CloseWindow();
+    auto setupVao = [](unsigned int& vao, unsigned int& vbo, const void* data, std::size_t bytes, GLenum usage) {
+        glGenVertexArrays(1, &vao); glGenBuffers(1, &vbo);
+        glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER, vbo);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(bytes), data, usage);
+        glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(NyPoint), reinterpret_cast<void*>(offsetof(NyPoint, pos)));
+        glEnableVertexAttribArray(1); glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(NyPoint), reinterpret_cast<void*>(offsetof(NyPoint, col)));
+        glEnableVertexAttribArray(2); glVertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, sizeof(NyPoint), reinterpret_cast<void*>(offsetof(NyPoint, size)));
+        glEnableVertexAttribArray(3); glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, sizeof(NyPoint), reinterpret_cast<void*>(offsetof(NyPoint, kind)));
+        glEnableVertexAttribArray(4); glVertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, sizeof(NyPoint), reinterpret_cast<void*>(offsetof(NyPoint, phase)));
+    };
+    unsigned int vaoScene, vboScene, vaoFw, vboFw;
+    setupVao(vaoScene, vboScene, pts.data(), pts.size() * sizeof(NyPoint), GL_STATIC_DRAW);
+    setupVao(vaoFw, vboFw, nullptr, 4096 * sizeof(NyPoint), GL_DYNAMIC_DRAW);
+    st.spawnBurst();
+
+    glfwSetWindowUserPointer(window, &st);
+    glfwSetKeyCallback(window, [](GLFWwindow* w, int k, int, int act, int) {
+        if (act != GLFW_PRESS && act != GLFW_REPEAT) return;
+        auto* s = static_cast<AppState*>(glfwGetWindowUserPointer(w));
+        if (k == GLFW_KEY_ESCAPE) glfwSetWindowShouldClose(w, GLFW_TRUE);
+        else if (k == GLFW_KEY_SPACE && act == GLFW_PRESS) s->paused = !s->paused;
+        else if (k == GLFW_KEY_R && act == GLFW_PRESS) { s->time = 0.0f; s->spawnBurst(); }
+        else if (k == GLFW_KEY_UP || k == GLFW_KEY_RIGHT) s->speed = std::min(3.0f, s->speed + 0.2f);
+        else if (k == GLFW_KEY_DOWN || k == GLFW_KEY_LEFT) s->speed = std::max(0.2f, s->speed - 0.2f);
+    });
+
+    std::vector<NyPoint> fwPts;
+    double lastT = glfwGetTime();
+    while (!glfwWindowShouldClose(window)) {
+        const double now = glfwGetTime();
+        const float dt = std::min(static_cast<float>(now - lastT), 0.05f) * st.speed;
+        lastT = now;
+        if (!st.paused) {
+            st.time += dt;
+            st.burstTimer += dt;
+            if (st.burstTimer >= 0.9f) { st.burstTimer = 0.0f; st.spawnBurst(); }
+            for (auto& s : st.sparks) { s.pos += s.vel * dt; s.vel.y -= 0.35f * dt; s.life -= 0.65f * dt; }
+            st.sparks.erase(std::remove_if(st.sparks.begin(), st.sparks.end(), [](const Spark& s) {
+                return s.life <= 0.0f || s.pos.y <= -0.22f;
+            }), st.sparks.end());
+        }
+
+        int fbW = 0, fbH = 0;
+        glfwGetFramebufferSize(window, &fbW, &fbH);
+        glViewport(0, 0, fbW, fbH);
+        glClearColor(0.067f, 0.047f, 0.165f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glUseProgram(prog);
+        glUniform1f(glGetUniformLocation(prog, "uTime"), st.time);
+        glBindVertexArray(vaoScene);
+        glDrawArrays(GL_POINTS, 0, static_cast<GLsizei>(pts.size()));
+
+        if (!st.sparks.empty()) {
+            fwPts.clear();
+            for (const auto& s : st.sparks) fwPts.push_back({s.pos, s.col, 8.0f * s.life, 0.0f, 0.0f});
+            glBindBuffer(GL_ARRAY_BUFFER, vboFw);
+            glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(fwPts.size() * sizeof(NyPoint)), fwPts.data(), GL_DYNAMIC_DRAW);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+            glBindVertexArray(vaoFw);
+            glDrawArrays(GL_POINTS, 0, static_cast<GLsizei>(fwPts.size()));
+        }
+
+        glfwSwapBuffers(window);
+        glfwPollEvents();
+    }
+
+    glfwTerminate();
     return 0;
 }
