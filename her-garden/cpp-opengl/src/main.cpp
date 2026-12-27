@@ -53,12 +53,13 @@ int main() {
     unsigned int progF = loadProgram("shaders/firefly.vert", "shaders/firefly.frag");
 
     std::vector<GardenVertex> hills, flowers;
-    const struct { float base, amp, phase; glm::vec3 col; } layers[3] = {
-        {0.24f, 0.08f, 0.0f, {0.153f, 0.302f, 0.282f}},
-        {0.17f, 0.06f, 2.0f, {0.094f, 0.243f, 0.235f}},
-        {0.11f, 0.04f, 4.0f, {0.063f, 0.180f, 0.208f}},
+    const struct { float base, amp, phase; glm::vec3 col; } layers[4] = {
+        {0.32f, 0.08f, 0.5f, {0.16f, 0.30f, 0.32f}},
+        {0.24f, 0.07f, 1.8f, {0.12f, 0.26f, 0.26f}},
+        {0.17f, 0.05f, 3.2f, {0.08f, 0.20f, 0.21f}},
+        {0.10f, 0.04f, 4.6f, {0.05f, 0.14f, 0.17f}},
     };
-    const int nSeg = 180;
+    const int nSeg = 200;
     for (const auto& l : layers) {
         for (int i = 0; i < nSeg - 1; ++i) {
             const float x0 = static_cast<float>(i) / (nSeg - 1), x1 = static_cast<float>(i + 1) / (nSeg - 1);
@@ -70,26 +71,41 @@ int main() {
     }
 
     std::mt19937 rng(22);
-    std::uniform_real_distribution<float> uX(0.015f, 0.985f), uY(0.06f, 0.36f), uH(0.05f, 0.18f), uSz(8.0f, 18.0f), uPh(0.0f, 2.0f * kPi);
-    const glm::vec3 stemCol(0.263f, 0.525f, 0.325f);
-    const glm::vec3 pal[5] = {{1.00f,0.42f,0.60f},{0.96f,0.73f,0.82f},{0.97f,0.84f,0.43f},{0.73f,0.63f,1.00f},{1.00f,1.00f,1.00f}};
-    for (int i = 0; i < 180; ++i) {
-        const float px = uX(rng), py = uY(rng), h = uH(rng), w = 0.0022f;
+    std::uniform_real_distribution<float> u01(0.0f, 1.0f), uY(0.03f, 0.35f), uH(0.05f, 0.20f), uSz(10.0f, 22.0f), uPh(0.0f, 2.0f * kPi);
+    const glm::vec3 grassCol(0.16f, 0.42f, 0.26f), grassTip(0.26f, 0.58f, 0.34f);
+    for (int i = 0; i < 360; ++i) {
+        const float gx = u01(rng), gy = 0.28f * u01(rng), gh = 0.03f + 0.06f * u01(rng), gw = 0.0020f;
+        flowers.push_back({{gx - gw, gy}, grassCol, 0.0f});
+        flowers.push_back({{gx + gw, gy}, grassCol, 0.0f});
+        flowers.push_back({{gx + (u01(rng) - 0.5f) * 0.012f, gy + gh}, grassTip, 1.0f});
+    }
+
+    const glm::vec3 stemCol(0.24f, 0.52f, 0.32f);
+    const glm::vec3 pal[5] = {{1.00f,0.44f,0.62f},{0.98f,0.74f,0.84f},{0.98f,0.86f,0.42f},{0.76f,0.64f,1.00f},{1.00f,0.98f,0.96f}};
+    for (int i = 0; i < 280; ++i) {
+        const float px = 0.015f + 0.97f * u01(rng), py = uY(rng), h = uH(rng), w = 0.0020f;
         const glm::vec3 col = pal[i % 5];
         flowers.push_back({{px - w, py}, stemCol, 0.0f}); flowers.push_back({{px + w, py}, stemCol, 0.0f}); flowers.push_back({{px + w, py + h}, stemCol, 1.0f});
         flowers.push_back({{px - w, py}, stemCol, 0.0f}); flowers.push_back({{px + w, py + h}, stemCol, 1.0f}); flowers.push_back({{px - w, py + h}, stemCol, 1.0f});
-        const float ty = py + h;
+        const float ty = py + h, depthScale = 0.65f + 0.55f * (1.0f - py / 0.36f), r = 0.013f * depthScale;
         for (int k = 0; k < 6; ++k) {
-            const float a0 = static_cast<float>(k) * (2.0f * kPi / 6.0f), a1 = a0 + (2.0f * kPi / 6.0f) * 0.7f, r = 0.014f;
+            const float a0 = static_cast<float>(k) * (2.0f * kPi / 6.0f), a1 = a0 + (2.0f * kPi / 6.0f) * 0.72f;
             flowers.push_back({{px, ty}, col, 1.0f});
-            flowers.push_back({{px + r * std::cos(a0), ty + r * 1.4f * std::sin(a0)}, col, 1.0f});
-            flowers.push_back({{px + r * std::cos(a1), ty + r * 1.4f * std::sin(a1)}, col, 1.0f});
+            flowers.push_back({{px + r * std::cos(a0), ty + r * 1.45f * std::sin(a0)}, col, 1.0f});
+            flowers.push_back({{px + r * std::cos(a1), ty + r * 1.45f * std::sin(a1)}, col, 1.0f});
+        }
+        const float rc = r * 0.38f;
+        for (int k = 0; k < 5; ++k) {
+            const float a0 = static_cast<float>(k) * (2.0f * kPi / 5.0f), a1 = static_cast<float>(k + 1) * (2.0f * kPi / 5.0f);
+            flowers.push_back({{px, ty}, {1.0f, 0.88f, 0.38f}, 1.0f});
+            flowers.push_back({{px + rc * std::cos(a0), ty + rc * 1.45f * std::sin(a0)}, {1.0f, 0.88f, 0.38f}, 1.0f});
+            flowers.push_back({{px + rc * std::cos(a1), ty + rc * 1.45f * std::sin(a1)}, {1.0f, 0.88f, 0.38f}, 1.0f});
         }
     }
 
-    std::vector<FireflyVertex> flies;
-    std::uniform_real_distribution<float> fX(0.04f, 0.96f), fY(0.16f, 0.86f);
-    for (int i = 0; i < 42; ++i) flies.push_back({{fX(rng), fY(rng)}, uSz(rng), uPh(rng)});
+    std::vector<FireflyVertex> flies, stars;
+    for (int i = 0; i < 75; ++i) flies.push_back({{0.03f + 0.94f * u01(rng), 0.10f + 0.76f * u01(rng)}, uSz(rng), uPh(rng)});
+    for (int i = 0; i < 160; ++i) stars.push_back({{u01(rng), 0.35f + 0.63f * u01(rng)}, 2.5f + 3.0f * u01(rng), uPh(rng)});
 
     auto makeGVao = [](const std::vector<GardenVertex>& v) {
         unsigned int vao, vbo;
@@ -101,14 +117,17 @@ int main() {
         glEnableVertexAttribArray(2); glVertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, sizeof(GardenVertex), reinterpret_cast<void*>(offsetof(GardenVertex, sway)));
         return vao;
     };
-    unsigned int vaoH = makeGVao(hills), vaoFl = makeGVao(flowers);
-    unsigned int vaoFf, vboFf;
-    glGenVertexArrays(1, &vaoFf); glGenBuffers(1, &vboFf);
-    glBindVertexArray(vaoFf); glBindBuffer(GL_ARRAY_BUFFER, vboFf);
-    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(flies.size() * sizeof(FireflyVertex)), flies.data(), GL_STATIC_DRAW);
-    glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(FireflyVertex), reinterpret_cast<void*>(offsetof(FireflyVertex, pos)));
-    glEnableVertexAttribArray(1); glVertexAttribPointer(1, 1, GL_FLOAT, GL_FALSE, sizeof(FireflyVertex), reinterpret_cast<void*>(offsetof(FireflyVertex, size)));
-    glEnableVertexAttribArray(2); glVertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, sizeof(FireflyVertex), reinterpret_cast<void*>(offsetof(FireflyVertex, phase)));
+    auto makeFVao = [](const std::vector<FireflyVertex>& v) {
+        unsigned int vao, vbo;
+        glGenVertexArrays(1, &vao); glGenBuffers(1, &vbo);
+        glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER, vbo);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(v.size() * sizeof(FireflyVertex)), v.data(), GL_STATIC_DRAW);
+        glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(FireflyVertex), reinterpret_cast<void*>(offsetof(FireflyVertex, pos)));
+        glEnableVertexAttribArray(1); glVertexAttribPointer(1, 1, GL_FLOAT, GL_FALSE, sizeof(FireflyVertex), reinterpret_cast<void*>(offsetof(FireflyVertex, size)));
+        glEnableVertexAttribArray(2); glVertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, sizeof(FireflyVertex), reinterpret_cast<void*>(offsetof(FireflyVertex, phase)));
+        return vao;
+    };
+    unsigned int vaoH = makeGVao(hills), vaoFl = makeGVao(flowers), vaoFf = makeFVao(flies), vaoSt = makeFVao(stars);
 
     AppState st;
     glfwSetWindowUserPointer(window, &st);
@@ -132,9 +151,15 @@ int main() {
         int fbW = 0, fbH = 0;
         glfwGetFramebufferSize(window, &fbW, &fbH);
         glViewport(0, 0, fbW, fbH);
-        const float daylight = (std::cos(2.0f * kPi * (st.time / 14.0f)) + 1.0f) * 0.5f;
-        glClearColor(0.025f + 0.20f * daylight, 0.04f + 0.42f * daylight, 0.12f + 0.48f * daylight, 1.0f);
+        const float daylight = (std::cos(2.0f * kPi * (st.time / 16.0f)) + 1.0f) * 0.5f;
+        glClearColor(0.020f + 0.18f * daylight, 0.032f + 0.36f * daylight, 0.10f + 0.44f * daylight, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
+
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+        glUseProgram(progF);
+        glUniform1f(glGetUniformLocation(progF, "uTime"), st.time * 0.4f);
+        glUniform1f(glGetUniformLocation(progF, "uNight"), std::max(0.0f, 1.0f - daylight * 1.3f));
+        glBindVertexArray(vaoSt); glDrawArrays(GL_POINTS, 0, static_cast<GLsizei>(stars.size()));
 
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glUseProgram(progG);
