@@ -1,4 +1,4 @@
-"""Upgraded Fireworks: launching rockets, multi-stage bursts, trails, lit city skyline, and bay reflection."""
+"""Upgraded Fireworks: comet streak trails (GL_LINES), willow/chrysanthemum/ring shells, lit city & bay reflection."""
 
 from pathlib import Path
 import numpy as np
@@ -11,47 +11,45 @@ from src.config import AppConfig
 def build_city_and_stars(rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
     """Build city silhouette + warm lit windows (pos2, col3) and stars (pos2, col3, size1, alpha1)."""
     city_verts = []
-    bldg_col = [0.045, 0.072, 0.125]
-    water_y = -0.68
-    xs = np.linspace(-1.0, 1.0, 28, endpoint=False)
+    bldg_col = [0.035, 0.055, 0.105]
+    water_y = -0.66
+    xs = np.linspace(-1.0, 1.0, 30, endpoint=False)
     for x in xs:
-        w = float(rng.uniform(0.055, 0.11))
-        h = float(rng.uniform(0.10, 0.42))
+        w = float(rng.uniform(0.050, 0.105))
+        h = float(rng.uniform(0.09, 0.40))
         x0, x1 = float(x), float(x + w)
         y0, y1 = water_y, water_y + h
         city_verts.extend([
             [x0, y0, *bldg_col], [x1, y0, *bldg_col], [x1, y1, *bldg_col],
             [x0, y0, *bldg_col], [x1, y1, *bldg_col], [x0, y1, *bldg_col],
         ])
-        # Lit windows
-        rows = int(h / 0.032)
-        cols = max(1, int(w / 0.022))
+        rows = int(h / 0.028)
+        cols = max(1, int(w / 0.020))
         for r in range(1, rows):
             for c in range(cols):
-                if rng.uniform(0.0, 1.0) < 0.36:
-                    wx = x0 + 0.008 + c * 0.020
-                    wy = y0 + 0.012 + r * 0.030
-                    if wx + 0.008 < x1 and wy + 0.012 < y1:
-                        wc = [1.0, 0.84, 0.48] if rng.uniform(0, 1) < 0.7 else [0.65, 0.88, 1.0]
+                if rng.uniform(0.0, 1.0) < 0.34:
+                    wx = x0 + 0.007 + c * 0.018
+                    wy = y0 + 0.010 + r * 0.026
+                    if wx + 0.007 < x1 and wy + 0.010 < y1:
+                        wc = [1.0, 0.84, 0.45] if rng.uniform(0, 1) < 0.72 else [0.60, 0.86, 1.0]
                         city_verts.extend([
-                            [wx, wy, *wc], [wx + 0.008, wy, *wc], [wx + 0.008, wy + 0.012, *wc],
-                            [wx, wy, *wc], [wx + 0.008, wy + 0.012, *wc], [wx, wy + 0.012, *wc],
+                            [wx, wy, *wc], [wx + 0.007, wy, *wc], [wx + 0.007, wy + 0.010, *wc],
+                            [wx, wy, *wc], [wx + 0.007, wy + 0.010, *wc], [wx, wy + 0.010, *wc],
                         ])
 
-    # Dark bay water band
-    w0, w1 = [0.02, 0.04, 0.09], [0.01, 0.02, 0.05]
+    w0, w1 = [0.018, 0.036, 0.085], [0.008, 0.014, 0.038]
     city_verts.extend([
         [-1.0, -1.0, *w1], [1.0, -1.0, *w1], [1.0, water_y, *w0],
         [-1.0, -1.0, *w1], [1.0, water_y, *w0], [-1.0, water_y, *w0],
     ])
 
     stars = []
-    for _ in range(180):
+    for _ in range(200):
         stars.append([
             float(rng.uniform(-1.0, 1.0)),
             float(rng.uniform(water_y + 0.08, 0.98)),
             0.85, 0.90, 1.0,
-            float(rng.uniform(1.8, 4.2)),
+            float(rng.uniform(1.5, 3.8)),
             float(rng.uniform(0.25, 0.75)),
         ])
     return np.asarray(city_verts, dtype=np.float32), np.asarray(stars, dtype=np.float32)
@@ -59,12 +57,12 @@ def build_city_and_stars(rng: np.random.Generator) -> tuple[np.ndarray, np.ndarr
 
 class FireworksRenderer:
     PALETTE = [
-        (1.00, 0.82, 0.36),
-        (1.00, 0.34, 0.48),
-        (0.45, 0.92, 1.00),
-        (0.84, 0.62, 1.00),
-        (0.66, 0.98, 0.56),
-        (1.00, 0.58, 0.25),
+        (1.00, 0.80, 0.30),
+        (1.00, 0.28, 0.46),
+        (0.38, 0.90, 1.00),
+        (0.84, 0.56, 1.00),
+        (0.58, 0.98, 0.52),
+        (1.00, 0.54, 0.22),
     ]
 
     def __init__(self, cfg: AppConfig, shader_dir: Path) -> None:
@@ -75,87 +73,96 @@ class FireworksRenderer:
         self.speed = 1.0
         self.rocket_timer = 0.0
         self.burst_idx = 0
-        self.rockets: list[list[float]] = []  # [x, y, vx, vy, target_y, color_idx]
+        self.rockets: list[list[float]] = []
         self.pos = np.empty((0, 2), dtype=np.float32)
-        self.prev_pos = np.empty((0, 2), dtype=np.float32)
+        self.tail = np.empty((0, 2), dtype=np.float32)
         self.vel = np.empty((0, 2), dtype=np.float32)
         self.col = np.empty((0, 3), dtype=np.float32)
         self.life = np.empty((0,), dtype=np.float32)
-        self.size = np.empty((0,), dtype=np.float32)
+        self.drag = np.empty((0,), dtype=np.float32)
 
     def launch_rocket(self) -> None:
-        rx = float(self.rng.uniform(-0.72, 0.72))
-        vx = float(self.rng.uniform(-0.12, 0.12))
-        vy = float(self.rng.uniform(1.05, 1.45))
-        ty = float(self.rng.uniform(0.18, 0.74))
+        rx = float(self.rng.uniform(-0.74, 0.74))
+        vx = float(self.rng.uniform(-0.10, 0.10))
+        vy = float(self.rng.uniform(1.10, 1.50))
+        ty = float(self.rng.uniform(0.20, 0.76))
         c_idx = self.burst_idx % len(self.PALETTE)
         self.burst_idx += 1
-        self.rockets.append([rx, -0.68, vx, vy, ty, float(c_idx)])
+        self.rockets.append([rx, -0.66, vx, vy, ty, float(c_idx)])
 
     def spawn_burst(self, cx: float, cy: float, color: tuple[float, float, float]) -> None:
         kind = self.burst_idx % 3
-        n = 170 if kind != 1 else 200
+        n = 240 if kind == 0 else (210 if kind == 1 else 180)
         angles = self.rng.uniform(0.0, 2.0 * np.pi, n)
-        if kind == 1:  # Double ring
-            speeds = np.where(np.arange(n) % 2 == 0, 0.62, 0.34) + self.rng.normal(0.0, 0.03, n)
-        else:
-            speeds = self.rng.uniform(0.18, 0.88, n)
+        if kind == 1:  # Double concentric ring
+            speeds = np.where(np.arange(n) % 2 == 0, 0.68, 0.36) + self.rng.normal(0.0, 0.025, n)
+            drag_val = 1.15
+        elif kind == 2:  # Golden drooping willow
+            speeds = self.rng.uniform(0.20, 0.72, n)
+            color = (1.00, 0.84, 0.42)
+            drag_val = 0.60
+        else:  # Chrysanthemum
+            speeds = self.rng.uniform(0.25, 0.92, n)
+            drag_val = 0.95
 
         new_pos = np.tile([cx, cy], (n, 1)).astype(np.float32)
         new_vel = np.column_stack([np.cos(angles) * speeds, np.sin(angles) * speeds]).astype(np.float32)
         c2 = self.PALETTE[(self.burst_idx + 2) % len(self.PALETTE)]
-        new_col = np.where((np.arange(n) % 3 == 0)[:, None], np.array(c2), np.array(color)).astype(np.float32)
-        new_life = np.ones(n, dtype=np.float32)
-        new_size = self.rng.uniform(6.0, 14.0, n).astype(np.float32)
+        new_col = np.where((np.arange(n) % 4 == 0)[:, None], np.array(c2), np.array(color)).astype(np.float32)
+        new_life = self.rng.uniform(0.85, 1.15, n).astype(np.float32)
+        new_drag = np.full(n, drag_val, dtype=np.float32)
 
         self.pos = np.vstack([self.pos, new_pos]) if len(self.pos) else new_pos
-        self.prev_pos = np.vstack([self.prev_pos, new_pos]) if len(self.prev_pos) else new_pos
+        self.tail = np.vstack([self.tail, new_pos]) if len(self.tail) else new_pos
         self.vel = np.vstack([self.vel, new_vel]) if len(self.vel) else new_vel
         self.col = np.vstack([self.col, new_col]) if len(self.col) else new_col
         self.life = np.concatenate([self.life, new_life]) if len(self.life) else new_life
-        self.size = np.concatenate([self.size, new_size]) if len(self.size) else new_size
+        self.drag = np.concatenate([self.drag, new_drag]) if len(self.drag) else new_drag
 
     def step(self, dt: float) -> None:
         self.rocket_timer += dt
-        if self.rocket_timer >= 0.45:
+        if self.rocket_timer >= 0.42:
             self.rocket_timer = 0.0
             self.launch_rocket()
 
-        remaining_rockets = []
-        trail_p, trail_c = [], []
+        rem = []
+        r_pos, r_tail, r_col = [], [], []
         for r in self.rockets:
+            px, py = r[0], r[1]
             r[0] += r[2] * dt
             r[1] += r[3] * dt
-            r[3] -= 0.42 * dt
-            trail_p.append([r[0], r[1]])
-            trail_c.append([1.0, 0.90, 0.65])
+            r[3] -= 0.40 * dt
+            r_pos.append([r[0], r[1]])
+            r_tail.append([px - r[2] * 0.04, py - r[3] * 0.04])
+            r_col.append([1.0, 0.92, 0.70])
             if r[1] >= r[4] or r[3] <= 0.15:
                 self.spawn_burst(r[0], r[1], self.PALETTE[int(r[5])])
             else:
-                remaining_rockets.append(r)
-        self.rockets = remaining_rockets
+                rem.append(r)
+        self.rockets = rem
 
-        if trail_p:
-            tp = np.asarray(trail_p, dtype=np.float32)
-            tc = np.asarray(trail_c, dtype=np.float32)
-            zv = np.zeros((len(tp), 2), dtype=np.float32)
-            self.pos = np.vstack([self.pos, tp]) if len(self.pos) else tp
-            self.prev_pos = np.vstack([self.prev_pos, tp]) if len(self.prev_pos) else tp
+        if r_pos:
+            rp = np.asarray(r_pos, dtype=np.float32)
+            rt = np.asarray(r_tail, dtype=np.float32)
+            rc = np.asarray(r_col, dtype=np.float32)
+            zv = np.zeros((len(rp), 2), dtype=np.float32)
+            self.pos = np.vstack([self.pos, rp]) if len(self.pos) else rp
+            self.tail = np.vstack([self.tail, rt]) if len(self.tail) else rt
             self.vel = np.vstack([self.vel, zv]) if len(self.vel) else zv
-            self.col = np.vstack([self.col, tc]) if len(self.col) else tc
-            self.life = np.concatenate([self.life, np.full(len(tp), 0.45, dtype=np.float32)])
-            self.size = np.concatenate([self.size, np.full(len(tp), 9.0, dtype=np.float32)])
+            self.col = np.vstack([self.col, rc]) if len(self.col) else rc
+            self.life = np.concatenate([self.life, np.full(len(rp), 0.35, dtype=np.float32)])
+            self.drag = np.concatenate([self.drag, np.full(len(rp), 1.0, dtype=np.float32)])
 
         if len(self.pos) == 0:
             return
-        self.prev_pos = self.pos.copy()
+        self.tail = self.pos - self.vel * 0.055
         self.pos += self.vel * dt
-        self.vel[:, 1] -= 0.46 * dt
-        self.vel *= (1.0 - 0.72 * dt)
-        self.life -= 0.62 * dt
-        alive = (self.life > 0.0) & (self.pos[:, 1] > -0.68)
-        self.pos, self.prev_pos, self.vel, self.col, self.life, self.size = (
-            self.pos[alive], self.prev_pos[alive], self.vel[alive], self.col[alive], self.life[alive], self.size[alive]
+        self.vel[:, 1] -= 0.42 * dt
+        self.vel *= np.maximum(0.0, 1.0 - self.drag[:, None] * dt)
+        self.life -= 0.58 * dt
+        alive = (self.life > 0.0) & (self.pos[:, 1] > -0.66)
+        self.pos, self.tail, self.vel, self.col, self.life, self.drag = (
+            self.pos[alive], self.tail[alive], self.vel[alive], self.col[alive], self.life[alive], self.drag[alive]
         )
 
     def run(self) -> int:
@@ -165,6 +172,7 @@ class FireworksRenderer:
         glfw.window_hint(glfw.CONTEXT_VERSION_MINOR, 1)
         glfw.window_hint(glfw.OPENGL_PROFILE, glfw.OPENGL_CORE_PROFILE)
         glfw.window_hint(glfw.OPENGL_FORWARD_COMPAT, True)
+        glfw.window_hint(glfw.SAMPLES, 4)
 
         window = glfw.create_window(self.cfg.width, self.cfg.height, "Fireworks — ModernGL", None, None)
         if not window:
@@ -188,29 +196,43 @@ class FireworksRenderer:
         vao_city = ctx.vertex_array(prog_city, [(ctx.buffer(city_v.tobytes()), "2f 3f", "aPos", "aColor")])
         vao_stars = ctx.vertex_array(prog_pts, [(ctx.buffer(stars_v.tobytes()), "2f 3f 1f 1f", "aPos", "aColor", "aSize", "aAlpha")])
 
-        dyn_buf = ctx.buffer(reserve=16384 * 28)
-        vao_fw = ctx.vertex_array(prog_pts, [(dyn_buf, "2f 3f 1f 1f", "aPos", "aColor", "aSize", "aAlpha")])
+        dyn_pts = ctx.buffer(reserve=20000 * 28)
+        vao_fw = ctx.vertex_array(prog_pts, [(dyn_pts, "2f 3f 1f 1f", "aPos", "aColor", "aSize", "aAlpha")])
+        dyn_lines = ctx.buffer(reserve=40000 * 20)
+        vao_lines = ctx.vertex_array(prog_city, [(dyn_lines, "2f 3f", "aPos", "aColor")])
         self.launch_rocket()
 
         def draw_frame(fb_w: int, fb_h: int) -> None:
             ctx.viewport = (0, 0, fb_w, fb_h)
-            ctx.clear(0.016, 0.024, 0.058, 1.0)
+            ctx.clear(0.014, 0.020, 0.052, 1.0)
             ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
             vao_stars.render(moderngl.POINTS)
             vao_city.render(moderngl.TRIANGLES)
 
             if len(self.pos) > 0:
-                # Sky sparks + reflected bay sparks
-                sky_packed = np.column_stack([self.pos, self.col, self.size * self.life, self.life])
-                refl_pos = np.column_stack([self.pos[:, 0], -0.68 - (self.pos[:, 1] + 0.68) * 0.28])
-                refl_packed = np.column_stack([refl_pos, self.col * 0.65, self.size * self.life * 0.85, self.life * 0.35])
-                packed = np.vstack([sky_packed, refl_packed]).astype(np.float32)
+                # 1. Comet streak lines (additive)
+                n = len(self.pos)
+                alpha_col = self.col * np.clip(self.life[:, None], 0.0, 1.0)
+                line_data = np.empty((n * 2, 5), dtype=np.float32)
+                line_data[0::2, :2] = self.pos
+                line_data[0::2, 2:] = alpha_col
+                line_data[1::2, :2] = self.tail
+                line_data[1::2, 2:] = alpha_col * 0.15
+                if line_data.nbytes > dyn_lines.size:
+                    dyn_lines.orphan(line_data.nbytes * 2)
+                dyn_lines.write(line_data.tobytes())
 
-                n_bytes = len(packed) * 28
-                if n_bytes > dyn_buf.size:
-                    dyn_buf.orphan(n_bytes * 2)
-                dyn_buf.write(packed.tobytes())
                 ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE
+                vao_lines.render(moderngl.LINES, vertices=n * 2)
+
+                # 2. Glowing spark heads + water reflection
+                sky_packed = np.column_stack([self.pos, self.col, 7.5 * np.clip(self.life, 0.0, 1.0), np.clip(self.life, 0.0, 1.0)])
+                refl_pos = np.column_stack([self.pos[:, 0], -0.66 - (self.pos[:, 1] + 0.66) * 0.25])
+                refl_packed = np.column_stack([refl_pos, self.col * 0.60, 6.5 * np.clip(self.life, 0.0, 1.0), np.clip(self.life, 0.0, 1.0) * 0.32])
+                packed = np.vstack([sky_packed, refl_packed]).astype(np.float32)
+                if packed.nbytes > dyn_pts.size:
+                    dyn_pts.orphan(packed.nbytes * 2)
+                dyn_pts.write(packed.tobytes())
                 vao_fw.render(moderngl.POINTS, vertices=len(packed))
 
         def on_key(_w, key, _sc, act, _m):
