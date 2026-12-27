@@ -10,6 +10,7 @@ struct ProjectItem: Identifiable {
     let accent: Color
     let uvEnv: String?
     let cppBuild: String?
+    let cppDir: String?
     let cppExe: String?
     let pyDir: String?
     let pyArgs: String?
@@ -42,20 +43,24 @@ final class StudioViewModel: ObservableObject {
     }
 
     let projects: [ProjectItem] = [
-        ProjectItem(id: "bouquet_py", icon: "🌸", langIcon: "🐍", title: "Digital Bouquet — Python", subtitle: "Procedural Voxel Cloud & QuickLook GIF/MP4", accent: Color(red: 1.00, green: 0.49, blue: 0.71), uvEnv: "digital-bouquet", cppBuild: nil, cppExe: nil, pyDir: "digital-bouquet/python", pyArgs: "main.py --quality preview"),
-        ProjectItem(id: "bouquet_cpp", icon: "🌸", langIcon: "⚡", title: "Digital Bouquet — C++ / OpenGL 4.1", subtitle: "GPU Instanced Voxel Cubes & GLSL 4.10", accent: Color(red: 0.96, green: 0.45, blue: 0.71), uvEnv: nil, cppBuild: "digital-bouquet", cppExe: "digital_bouquet", pyDir: nil, pyArgs: nil),
-        ProjectItem(id: "tree_py", icon: "🎄", langIcon: "🐍", title: "Christmas Tree — Python", subtitle: "ModernGL Real-Time 3D & Instanced Foliage", accent: Color(red: 0.18, green: 0.83, blue: 0.75), uvEnv: "christmas-tree", cppBuild: nil, cppExe: nil, pyDir: "christmas-tree/python", pyArgs: "main.py"),
-        ProjectItem(id: "tree_cpp", icon: "🎄", langIcon: "⚡", title: "Christmas Tree — C++ / OpenGL 4.1", subtitle: "GPU Instanced Pine Needles, Ornaments & Snow", accent: Color(red: 0.20, green: 0.83, blue: 0.60), uvEnv: nil, cppBuild: "christmas-tree", cppExe: "christmas_tree", pyDir: nil, pyArgs: nil),
-        ProjectItem(id: "ice_py", icon: "❄️", langIcon: "🐍", title: "Ice Flower — Python", subtitle: "ModernGL Crystalline Petals & Frozen Lake", accent: Color(red: 0.49, green: 0.83, blue: 0.99), uvEnv: "ice-flower", cppBuild: nil, cppExe: nil, pyDir: "ice-flower/python", pyArgs: "main.py"),
-        ProjectItem(id: "ice_cpp", icon: "❄️", langIcon: "⚡", title: "Ice Flower — C++ / OpenGL 4.1", subtitle: "3D Faceted Ice Crystals & Fresnel Glow", accent: Color(red: 0.38, green: 0.65, blue: 0.98), uvEnv: nil, cppBuild: "ice-flower", cppExe: "ice_flower", pyDir: nil, pyArgs: nil),
-        ProjectItem(id: "fw_py", icon: "🎆", langIcon: "🐍", title: "Fireworks — Python", subtitle: "ModernGL Night Sky, Skyline & Additive Trails", accent: Color(red: 0.98, green: 0.75, blue: 0.14), uvEnv: "fireworks", cppBuild: nil, cppExe: nil, pyDir: "fireworks/python", pyArgs: "main.py"),
-        ProjectItem(id: "fw_cpp", icon: "🎆", langIcon: "⚡", title: "Fireworks — C++ / OpenGL 4.1", subtitle: "GPU Particle Bursts, Gravity & City Silhouette", accent: Color(red: 0.98, green: 0.57, blue: 0.24), uvEnv: nil, cppBuild: "fireworks", cppExe: "fireworks", pyDir: nil, pyArgs: nil),
-        ProjectItem(id: "rose_py", icon: "🌹", langIcon: "🐍", title: "Rose — Python", subtitle: "ModernGL 3D Crimson Petals & Velvet Shading", accent: Color(red: 0.96, green: 0.25, blue: 0.37), uvEnv: "rose", cppBuild: nil, cppExe: nil, pyDir: "rose/python", pyArgs: "main.py"),
-        ProjectItem(id: "rose_cpp", icon: "🌹", langIcon: "⚡", title: "Rose — C++ / OpenGL 4.1", subtitle: "3D Parametric Rose, Stem, Leaves & Fresnel", accent: Color(red: 0.88, green: 0.11, blue: 0.28), uvEnv: nil, cppBuild: "rose", cppExe: "rose", pyDir: nil, pyArgs: nil),
-        ProjectItem(id: "garden_py", icon: "🌼", langIcon: "🐍", title: "Her Garden — Python", subtitle: "ModernGL Day/Night Cycle & Glowing Fireflies", accent: Color(red: 0.64, green: 0.90, blue: 0.21), uvEnv: "her-garden", cppBuild: nil, cppExe: nil, pyDir: "her-garden/python", pyArgs: "main.py"),
-        ProjectItem(id: "garden_cpp", icon: "🌼", langIcon: "⚡", title: "Her Garden — C++ / OpenGL 4.1", subtitle: "Swaying Blossoms, Hills & Firefly Shaders", accent: Color(red: 0.52, green: 0.80, blue: 0.09), uvEnv: nil, cppBuild: "her-garden", cppExe: "her_garden", pyDir: nil, pyArgs: nil),
-        ProjectItem(id: "morph_py", icon: "🦋", langIcon: "🐍", title: "Ring / Butterfly — Python", subtitle: "ModernGL Shader Morphing & Stardust Glow", accent: Color(red: 0.75, green: 0.52, blue: 0.99), uvEnv: "ring-butterfly", cppBuild: nil, cppExe: nil, pyDir: "ring-butterfly/python", pyArgs: "main.py"),
-        ProjectItem(id: "morph_cpp", icon: "🦋", langIcon: "⚡", title: "Ring / Butterfly — C++ / OpenGL 4.1", subtitle: "1,600+ GPU Morphing Particles", accent: Color(red: 0.66, green: 0.33, blue: 0.97), uvEnv: nil, cppBuild: "ring-butterfly", cppExe: "ring_butterfly", pyDir: nil, pyArgs: nil),
+        ProjectItem(id: "bouquet_py", icon: "🌸", langIcon: "🐍", title: "Digital Bouquet — Python", subtitle: "Procedural Voxel Cloud & QuickLook GIF/MP4", accent: Color(red: 1.00, green: 0.49, blue: 0.71), uvEnv: "digital-bouquet", cppBuild: nil, cppDir: nil, cppExe: nil, pyDir: "digital-bouquet/python", pyArgs: "main.py --quality preview"),
+        ProjectItem(id: "bouquet_cpp", icon: "🌸", langIcon: "⚡", title: "Digital Bouquet — C++ / OpenGL 4.1", subtitle: "GPU Instanced Voxel Cubes & GLSL 4.10", accent: Color(red: 0.96, green: 0.45, blue: 0.71), uvEnv: nil, cppBuild: "digital-bouquet", cppDir: "digital-bouquet/cpp-opengl", cppExe: "digital_bouquet", pyDir: nil, pyArgs: nil),
+        ProjectItem(id: "tree_py", icon: "🎄", langIcon: "🐍", title: "Christmas Tree — Python", subtitle: "ModernGL Real-Time 3D & Instanced Foliage", accent: Color(red: 0.18, green: 0.83, blue: 0.75), uvEnv: "christmas-tree", cppBuild: nil, cppDir: nil, cppExe: nil, pyDir: "christmas-tree/python", pyArgs: "main.py"),
+        ProjectItem(id: "tree_cpp", icon: "🎄", langIcon: "⚡", title: "Christmas Tree — C++ / OpenGL 4.1", subtitle: "GPU Instanced Pine Needles, Ornaments & Snow", accent: Color(red: 0.20, green: 0.83, blue: 0.60), uvEnv: nil, cppBuild: "christmas-tree", cppDir: "christmas-tree/cpp-opengl", cppExe: "christmas_tree", pyDir: nil, pyArgs: nil),
+        ProjectItem(id: "ice_py", icon: "❄️", langIcon: "🐍", title: "Ice Flower — Python", subtitle: "ModernGL Crystalline Petals & Frozen Lake", accent: Color(red: 0.49, green: 0.83, blue: 0.99), uvEnv: "ice-flower", cppBuild: nil, cppDir: nil, cppExe: nil, pyDir: "ice-flower/python", pyArgs: "main.py"),
+        ProjectItem(id: "ice_cpp", icon: "❄️", langIcon: "⚡", title: "Ice Flower — C++ / OpenGL 4.1", subtitle: "3D Faceted Ice Crystals & Fresnel Glow", accent: Color(red: 0.38, green: 0.65, blue: 0.98), uvEnv: nil, cppBuild: "ice-flower", cppDir: "ice-flower/cpp-opengl", cppExe: "ice_flower", pyDir: nil, pyArgs: nil),
+        ProjectItem(id: "fw_py", icon: "🎆", langIcon: "🐍", title: "Fireworks — Python", subtitle: "ModernGL Night Sky, Skyline & Additive Trails", accent: Color(red: 0.98, green: 0.75, blue: 0.14), uvEnv: "fireworks", cppBuild: nil, cppDir: nil, cppExe: nil, pyDir: "fireworks/python", pyArgs: "main.py"),
+        ProjectItem(id: "fw_cpp", icon: "🎆", langIcon: "⚡", title: "Fireworks — C++ / OpenGL 4.1", subtitle: "GPU Particle Bursts, Gravity & City Silhouette", accent: Color(red: 0.98, green: 0.57, blue: 0.24), uvEnv: nil, cppBuild: "fireworks", cppDir: "fireworks/cpp-opengl", cppExe: "fireworks", pyDir: nil, pyArgs: nil),
+        ProjectItem(id: "rose_py", icon: "🌹", langIcon: "🐍", title: "Rose — Python", subtitle: "ModernGL 3D Crimson Petals & Velvet Shading", accent: Color(red: 0.96, green: 0.25, blue: 0.37), uvEnv: "rose", cppBuild: nil, cppDir: nil, cppExe: nil, pyDir: "rose/python", pyArgs: "main.py"),
+        ProjectItem(id: "rose_cpp", icon: "🌹", langIcon: "⚡", title: "Rose — C++ / OpenGL 4.1", subtitle: "3D Parametric Rose, Stem, Leaves & Fresnel", accent: Color(red: 0.88, green: 0.11, blue: 0.28), uvEnv: nil, cppBuild: "rose", cppDir: "rose/cpp-opengl", cppExe: "rose", pyDir: nil, pyArgs: nil),
+        ProjectItem(id: "garden_py", icon: "🌼", langIcon: "🐍", title: "Her Garden — Python", subtitle: "ModernGL Day/Night Cycle & Glowing Fireflies", accent: Color(red: 0.64, green: 0.90, blue: 0.21), uvEnv: "her-garden", cppBuild: nil, cppDir: nil, cppExe: nil, pyDir: "her-garden/python", pyArgs: "main.py"),
+        ProjectItem(id: "garden_cpp", icon: "🌼", langIcon: "⚡", title: "Her Garden — C++ / OpenGL 4.1", subtitle: "Swaying Blossoms, Hills & Firefly Shaders", accent: Color(red: 0.52, green: 0.80, blue: 0.09), uvEnv: nil, cppBuild: "her-garden", cppDir: "her-garden/cpp-opengl", cppExe: "her_garden", pyDir: nil, pyArgs: nil),
+        ProjectItem(id: "morph_py", icon: "🦋", langIcon: "🐍", title: "Ring / Butterfly — Python", subtitle: "ModernGL Shader Morphing & Stardust Glow", accent: Color(red: 0.75, green: 0.52, blue: 0.99), uvEnv: "ring-butterfly", cppBuild: nil, cppDir: nil, cppExe: nil, pyDir: "ring-butterfly/python", pyArgs: "main.py"),
+        ProjectItem(id: "morph_cpp", icon: "🦋", langIcon: "⚡", title: "Ring / Butterfly — C++ / OpenGL 4.1", subtitle: "1,600+ GPU Morphing Particles", accent: Color(red: 0.66, green: 0.33, blue: 0.97), uvEnv: nil, cppBuild: "ring-butterfly", cppDir: "ring-butterfly/cpp-opengl", cppExe: "ring_butterfly", pyDir: nil, pyArgs: nil),
+        ProjectItem(id: "ny2027_py", icon: "🏔️", langIcon: "🐍", title: "New Year 2027 — Python", subtitle: "Pygame Night Landscape, Reflections & Fireworks", accent: Color(red: 0.38, green: 0.75, blue: 0.99), uvEnv: "new-year-2027", cppBuild: nil, cppDir: nil, cppExe: nil, pyDir: "new-year-2027/python", pyArgs: "main.py"),
+        ProjectItem(id: "ny2027_cpp", icon: "🏔️", langIcon: "⚡", title: "New Year 2027 — C++ / Raylib", subtitle: "Raylib Mountains, Ripples, Fireworks & 2027", accent: Color(red: 0.25, green: 0.60, blue: 0.95), uvEnv: nil, cppBuild: "new-year-2027", cppDir: "new-year-2027/cpp-raylib", cppExe: "new_year_2027", pyDir: nil, pyArgs: nil),
+        ProjectItem(id: "bot_py", icon: "🌷", langIcon: "🐍", title: "Botanical Bouquet — Python", subtitle: "Pygame Growing Stems, Leaves, Buds & Roses", accent: Color(red: 0.98, green: 0.44, blue: 0.52), uvEnv: "botanical-bouquet", cppBuild: nil, cppDir: nil, cppExe: nil, pyDir: "botanical-bouquet/python", pyArgs: "main.py"),
+        ProjectItem(id: "bot_cpp", icon: "🌷", langIcon: "⚡", title: "Botanical Bouquet — C++ / Raylib", subtitle: "Raylib Procedural Botanical Rose Bouquet", accent: Color(red: 0.90, green: 0.28, blue: 0.42), uvEnv: nil, cppBuild: "botanical-bouquet", cppDir: "botanical-bouquet/cpp-raylib", cppExe: "botanical_bouquet", pyDir: nil, pyArgs: nil),
     ]
 
     func openParentFolder() {
@@ -88,9 +93,9 @@ final class StudioViewModel: ObservableObject {
                 if [ ! -d "\(venv)" ]; then "\(pdir)/setup_mac.sh"; fi
                 cd "\(pdir)" && UV_PROJECT_ENVIRONMENT="\(venv)" uv run python \(pyArgs)\(post)
                 """
-            } else if let bName = item.cppBuild, let exe = item.cppExe {
+            } else if let bName = item.cppBuild, let exe = item.cppExe, let cDir = item.cppDir {
                 let bdir = "\(homeDir)/.cache/cpp-builds/\(bName)"
-                let pdir = "\(root)/\(bName)/cpp-opengl"
+                let pdir = "\(root)/\(cDir)"
                 script = """
                 if [ ! -x "\(bdir)/\(exe)" ]; then "\(pdir)/setup_mac.sh"; fi
                 cd "\(bdir)" && ./\(exe)
@@ -141,7 +146,7 @@ struct ContentView: View {
                     Text("✨ VISUAL ART STUDIO")
                         .font(.system(size: 22, weight: .bold, design: .rounded))
                         .foregroundColor(.white)
-                    Text("7 Procedural 3D Projects  •  Python (🐍) & C++17 / OpenGL 4.1 (⚡)")
+                    Text("9 Procedural 3D & 2D Projects  •  Python (🐍) & C++17 (⚡)")
                         .font(.system(size: 12))
                         .foregroundColor(Color(white: 0.65))
                 }

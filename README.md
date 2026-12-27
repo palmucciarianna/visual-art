@@ -1,12 +1,12 @@
 # Visual Art — Procedural 3D & Real-Time Graphics
 
-A collection of **7 procedural visual-art experiments**, each implemented twice:
-1. **Python** — mathematical geometry generation & real-time **ModernGL + GLFW** (or streaming video/GIF export for Digital Bouquet), managed with **`uv`** (zero vendored dependencies).
-2. **C++17 / OpenGL 4.1 Core Profile** — GPU-accelerated rendering, custom GLSL 4.10 shaders, interactive camera, and CMake with shared external dependency caches (`~/.cache/cpp-deps`).
+A collection of **9 procedural visual-art experiments**, each implemented twice:
+1. **Python** — mathematical geometry generation & real-time **ModernGL + GLFW** / **Pygame** (or streaming video/GIF export for Digital Bouquet), managed with **`uv`** (zero vendored dependencies).
+2. **C++17** — GPU-accelerated **OpenGL 4.1 Core Profile** (custom GLSL 4.10 shaders) or **Raylib**, built with CMake and shared external dependency caches (`~/.cache/cpp-deps`).
 
 ## Projects
 
-| Project | Python | C++ / OpenGL 4.1 | Description |
+| Project | Python | C++ | Description |
 | :--- | :--- | :--- | :--- |
 | **Digital Bouquet** | [`digital-bouquet/python`](digital-bouquet/python/README.md) | [`digital-bouquet/cpp-opengl`](digital-bouquet/cpp-opengl/README.md) | Procedural 3D bouquet of roses, lilies, leaves, stems, wrapping paper, and bow dissolving into a voxel cloud. |
 | **Christmas Tree** | [`christmas-tree/python`](christmas-tree/python/README.md) | [`christmas-tree/cpp-opengl`](christmas-tree/cpp-opengl/README.md) | Procedural 3D Christmas tree with instanced pine needles, ornaments, spiral garland, fairy lights, golden star, and snow. |
@@ -15,10 +15,12 @@ A collection of **7 procedural visual-art experiments**, each implemented twice:
 | **Rose** | [`rose/python`](rose/python/README.md) | [`rose/cpp-opengl`](rose/cpp-opengl/README.md) | 3D crimson rose with layered parametric petals, bud, stem, leaves, and velvet fresnel shading. |
 | **Her Garden** | [`her-garden/python`](her-garden/python/README.md) | [`her-garden/cpp-opengl`](her-garden/cpp-opengl/README.md) | Stylized swaying flower field with rolling hills, smooth day/night sky cycle, and glowing fireflies. |
 | **Ring / Butterfly** | [`ring-butterfly/python`](ring-butterfly/python/README.md) | [`ring-butterfly/cpp-opengl`](ring-butterfly/cpp-opengl/README.md) | 1,600+ glowing particles morphing between a luminous ring and Temple Fay's butterfly curve. |
+| **New Year 2027** | [`new-year-2027/python`](new-year-2027/python/README.md) | [`new-year-2027/cpp-raylib`](new-year-2027/cpp-raylib/README.md) | Generative night landscape with twinkling stars, snow-capped mountains, shoreline pines, lake reflections, fireworks, and `2027`. |
+| **Botanical Bouquet** | [`botanical-bouquet/python`](botanical-bouquet/python/README.md) | [`botanical-bouquet/cpp-raylib`](botanical-bouquet/cpp-raylib/README.md) | Progressive botanical growth: curved stems, pointed leaves, flower buds, and multi-layered opening roses. |
 
 ## Quick Start — Double-Click Launcher
 
-On **macOS**, double-click [`launchers/studio.command`](launchers/studio.command) to open the **Visual Art Studio** desktop app and launch any of the 14 implementations with one click.
+On **macOS**, double-click [`launchers/studio.command`](launchers/studio.command) to open the **Visual Art Studio** desktop app and launch any of the 18 implementations with one click.
 
 Interactive controls for real-time OpenGL / ModernGL windows:
 - **Left Mouse Drag**: Orbit camera (3D scenes)
